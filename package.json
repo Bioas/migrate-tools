@@ -1,0 +1,29 @@
+{
+  "name": "zabbix-remote-installer",
+  "version": "1.0.0",
+  "description": "Web UI ติดตั้ง Zabbix Agent 2 / Zabbix Proxy ผ่าน SSH",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "app": "node launcher.js",
+    "shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1",
+    "check": "node scripts/check-frontend.js",
+    "build:exe": "node build/build-exe.js",
+    "build:installer": "node build/build-installer.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@fontsource-variable/anuphan": "^5.3.0",
+    "express": "^4.21.2",
+    "ssh2": "^1.16.0"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "esbuild": "^0.28.2",
+    "resedit": "^3.1.1"
+  },
+  "updateRepo": "Bioas/migrate-tools"
+}

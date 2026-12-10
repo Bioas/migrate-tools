@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nipa Ops Console</title>
+<link rel="icon" href="/app-icon.ico">
+<script>
+  // ตั้งธีมก่อน render เพื่อไม่ให้หน้ากระพริบ
+  try { var t = localStorage.getItem('zbx-remote-installer:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="stylesheet" href="/fonts/anuphan/index.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="sg.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="vms.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#/">
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32"><path d="M9 10h14L9 22h14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>
+    </span>
+    <span class="brand-text">
+      <b>Nipa Ops Console</b>
+      <span>จัดการ VM ใน Nipa Cloud แยกตาม project</span>
+    </span>
+  </a>
+  <nav class="crumbs" id="crumbs" aria-label="ตำแหน่งปัจจุบัน">
+    <a href="#/" class="crumb" id="crumbHome">Projects</a>
+    <span class="crumb-sep" id="crumbSep" aria-hidden="true" hidden>/</span>
+    <label class="proj-switch" id="projSwitchWrap" hidden>
+      <span class="proj-switch-dot" aria-hidden="true"></span>
+      <select id="projSwitch" aria-label="สลับ project"></select>
+    </label>
+    <span class="crumb crumb-here" id="crumbHere" hidden></span>
+  </nav>
+  <nav class="views" id="projTabs" aria-label="เมนูของ project" hidden>
+    <a href="#" data-tab="vms">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>VM
+    </a>
+    <a href="#" data-tab="zabbix">
+      <svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg>Zabbix
+    </a>
+    <a href="#" data-tab="sg">
+      <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/></svg>Security Groups
+    </a>
+    <a href="#" data-tab="members">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>สมาชิก
+    </a>
+  </nav>
+  <div class="top-actions">
+    <button type="button" class="update-chip" id="updateChip" hidden></button>
+    <span class="live-chip" id="activeChip" hidden><i></i><span id="activeText"></span></span>
+    <a class="icon-btn" href="#/settings" id="settingsLink" title="ตั้งค่า" aria-label="ตั้งค่า"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+    <button type="button" class="icon-btn" id="themeToggle" title="สลับธีมมืด/สว่าง" aria-label="สลับธีมมืด/สว่าง">
+      <svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- ============================== PROJECTS (หน้าแรก) ============================== -->
+<main class="page home" data-page="home" hidden>
+  <section class="page-head">
+    <span class="kicker">projects</span>
+    <h1>เลือก project ที่จะทำงาน</h1>
+    <p>เชื่อมต่อด้วย Application Credential ของแต่ละ project แล้วเข้าไปติดตั้ง Zabbix หรือจัดการ Security Groups ของเครื่องใน project นั้น</p>
+  </section>
+  <div class="home-grid">
+    <section class="proj-cards" aria-label="Project ที่เชื่อมต่อแล้ว">
+      <div id="projEnvErrors" class="proj-env-errors"></div>
+      <ul class="proj-grid" id="projGrid"></ul>
+    </section>
+
+    <section class="card-plain connect-card" aria-label="เชื่อมต่อ project">
+      <header class="block-head">
+        <span class="kicker">connect</span>
+        <h2 id="credFormTitle">เชื่อมต่อ project</h2>
+        <span class="block-sub" id="sgAuthUrl"></span>
+      </header>
+      <form id="credForm" class="cred-form" autocomplete="off">
+        <label class="field">
+          <span class="label">Application Credential ID</span>
+          <input name="credId" required spellcheck="false" autocapitalize="off" placeholder="เช่น b56c4cf5878b4e27…" class="mono-input">
+        </label>
+        <label class="field">
+          <span class="label">Application Credential Secret</span>
+          <span class="pw">
+            <input name="credSecret" type="password" required autocomplete="new-password" class="mono-input">
+            <button type="button" class="reveal" data-reveal-cred aria-label="แสดง/ซ่อน secret" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </span>
+        </label>
+        <button type="submit" class="btn btn-primary" id="btnConnect">
+          <svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+          <span>เชื่อมต่อ</span>
+        </button>
+        <p class="cred-note">1 Application Credential = 1 project · secret เก็บใน memory ของ server เฉพาะ session นี้ ไม่ถูกบันทึกลงดิสก์และไม่ถูกส่งกลับมาที่เบราว์เซอร์ หายเมื่อ restart server</p>
+        <div id="credError" class="form-error" role="alert" hidden></div>
+      </form>
+    </section>
+  </div>
+</main>
+
+<!-- ============================== SETTINGS ============================== -->
+<main class="page settings" data-page="settings" hidden>
+  <section class="page-head">
+    <span class="kicker">settings</span>
+    <h1>ตั้งค่า</h1>
+    <p>ค่าเริ่มต้นที่ใช้เติมฟอร์มให้อัตโนมัติ</p>
+  </section>
+
+  <form id="settingsForm" class="settings-form" autocomplete="off" novalidate>
+    <section class="card-plain set-card">
+      <header class="set-head"><h2>Zabbix — ค่าเริ่มต้นของฟอร์มติดตั้ง</h2><p>ใช้กับทุก project ยกเว้น project ที่ตั้งค่าเฉพาะไว้ด้านล่าง</p></header>
+      <div class="set-grid">
+        <label class="field"><span class="label">Service เริ่มต้น</span>
+          <select name="zabbix.service"><option value="agent">Zabbix Agent 2</option><option value="proxy">Zabbix Proxy</option></select></label>
+        <label class="field"><span class="label">Zabbix version</span>
+          <input name="zabbix.version" class="mono-input" placeholder="7.0" spellcheck="false"></label>
+        <label class="field"><span class="label">SSH user</span>
+          <input name="zabbix.sshUser" class="mono-input" placeholder="ubuntu" spellcheck="false"></label>
+        <label class="field"><span class="label">SSH port</span>
+          <input name="zabbix.sshPort" type="number" min="1" max="65535" class="mono-input"></label>
+      </div>
+      <h3 class="set-sub">Agent 2</h3>
+      <div class="set-grid">
+        <label class="field"><span class="label">Server</span>
+          <input name="zabbix.agentServer" class="mono-input" placeholder="10.0.0.5 (หลายตัวคั่นด้วย ,)" spellcheck="false"></label>
+        <label class="field"><span class="label">ServerActive</span>
+          <input name="zabbix.agentServerActive" class="mono-input" placeholder="เว้นว่าง = เหมือน Server" spellcheck="false"></label>
+        <label class="field"><span class="label">Firewall ในเครื่อง</span>
+          <select name="zabbix.firewall"><option value="auto">auto — เพิ่ม rule ให้ถ้า ufw/firewalld เปิดอยู่</option><option value="skip">skip — ไม่แตะ firewall</option></select></label>
+      </div>
+      <h3 class="set-sub">Proxy</h3>
+      <div class="set-grid">
+        <label class="field"><span class="label">Zabbix Server</span>
+          <input name="zabbix.proxyServer" class="mono-input" placeholder="stargazer.nipa.cloud" spellcheck="false"></label>
+        <label class="field"><span class="label">Proxy mode</span>
+          <select name="zabbix.proxyMode"><option value="active">Active</option><option value="passive">Passive</option></select></label>
+        <label class="field"><span class="label">Encryption</span>
+          <select name="zabbix.encryption"><option value="psk">PSK</option><option value="none">ไม่เข้ารหัส</option></select></label>
+      </div>
+    </section>
+
+    <section class="card-plain set-card">
+      <header class="set-head"><h2>เครื่อง admin (openstack CLI)</h2><p>ใช้เพิ่มสมาชิกเข้า project ผ่าน SSH + openrc · password เก็บที่ server เท่านั้น</p></header>
+      <div class="set-grid">
+        <label class="field"><span class="label">Host</span><input name="adminHost.host" class="mono-input" placeholder="10.11.217.12" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span class="label">SSH port</span><input name="adminHost.port" type="number" min="1" max="65535" class="mono-input"></label>
+        <label class="field"><span class="label">SSH user</span><input name="adminHost.user" class="mono-input" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span class="label">path ของ openrc</span><input name="adminHost.openrc" class="mono-input" placeholder="openrc" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span class="label">SSH password <em id="admPwState"></em></span>
+          <span class="pw">
+            <input id="admPw" type="password" class="mono-input" autocomplete="new-password">
+            <button type="button" class="reveal" id="admReveal" aria-label="แสดง/ซ่อน password" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </span></label>
+      </div>
+      <div class="zapi-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="admTest">ทดสอบการเชื่อมต่อ</button>
+        <label class="check-field" id="admClearWrap" hidden><input type="checkbox" id="admClear"><span>ลบ password ที่บันทึกไว้</span></label>
+        <span class="zapi-result" id="admResult" aria-live="polite"></span>
+      </div>
+      <p class="hint" id="admKey"></p>
+    </section>
+
+    <section class="card-plain set-card">
+      <header class="set-head"><h2>Zabbix Server API</h2><p>ดูว่าเครื่องไหนอยู่ใน Zabbix แล้ว และสร้าง host หลังติดตั้ง · token เก็บที่ server เท่านั้น</p></header>
+      <div class="set-grid zapi-grid">
+        <label class="field"><span class="label">URL</span>
+          <input name="zabbixApi.url" class="mono-input" placeholder="https://stargazer.nipa.cloud" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span class="label">API token <em id="zapiTokenState"></em></span>
+          <span class="pw">
+            <input id="zapiToken" type="password" class="mono-input" autocomplete="new-password" spellcheck="false">
+            <button type="button" class="reveal" id="zapiReveal" aria-label="แสดง/ซ่อน token" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </span></label>
+      </div>
+      <div class="zapi-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="zapiTest">ทดสอบการเชื่อมต่อ</button>
+        <label class="check-field" id="zapiClearWrap" hidden><input type="checkbox" id="zapiClear"><span>ลบ token ที่บันทึกไว้</span></label>
+        <span class="zapi-result" id="zapiResult" aria-live="polite"></span>
+      </div>
+      <h3 class="set-sub">สร้าง host หลังติดตั้ง agent</h3>
+      <div class="set-grid">
+        <label class="field"><span class="label">รูปแบบชื่อ host group <em>{project} = ชื่อ project</em></span><input name="zabbixApi.groupPattern" placeholder="{project}" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span class="label">Template สำหรับ Linux</span><input name="zabbixApi.linuxTemplate" placeholder="Linux by Zabbix agent" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span class="label">Template สำหรับ Windows</span><input name="zabbixApi.windowsTemplate" placeholder="Windows by Zabbix agent" spellcheck="false" autocomplete="off"></label>
+        <label class="field check-field"><input type="checkbox" name="zabbixApi.autoCreate"><span>ติ๊ก "สร้าง host" ไว้ให้เป็นค่าเริ่มต้น</span></label>
+      </div>
+      <p class="hint">token ต้องมีสิทธิ์อ่าน host / proxy และเขียน host · การสร้าง host group ใหม่ต้องเป็น Super admin · สร้าง token ที่ Zabbix: Users → API tokens</p>
+    </section>
+
+    <section class="card-plain set-card">
+      <header class="set-head"><h2>เครื่องใน project</h2><p>การเลือกเครื่องในหน้า Zabbix</p></header>
+      <div class="set-grid">
+        <label class="field"><span class="label">IP ที่ใช้ SSH เมื่อเลือกเครื่อง <em>private ต้องอยู่วงเดียวกันหรือต่อ VPN</em></span>
+          <select name="vm.ipPreference">
+            <option value="private">Private IP</option>
+            <option value="public">Public / Floating IP (ถ้ามี)</option>
+          </select></label>
+        <label class="field check-field"><input type="checkbox" name="vm.hideStopped"><span>ซ่อนเครื่องที่ไม่ได้เปิดอยู่ (SHUTOFF / SHELVED ฯลฯ)</span></label>
+      </div>
+    </section>
+
+    <section class="card-plain set-card">
+      <header class="set-head"><h2>ค่าเฉพาะ project</h2><p>เว้นว่าง = ใช้ค่ากลางด้านบน · แสดงเฉพาะ project ที่เชื่อมต่ออยู่และ project ที่เคยตั้งค่าไว้</p></header>
+      <div id="projSettings" class="proj-settings"></div>
+    </section>
+
+    <section class="card-plain set-card">
+      <header class="set-head"><h2>ระบบ</h2><p>ค่าจาก environment ของ server — แก้ได้ด้วยการตั้ง env แล้ว start server ใหม่</p></header>
+      <dl class="summary" id="sysInfo"></dl>
+    </section>
+
+    <div class="set-foot">
+      <div id="settingsError" class="form-error" role="alert" hidden></div>
+      <button type="button" class="btn btn-ghost" id="settingsReset">คืนค่าที่บันทึกไว้</button>
+      <button type="submit" class="btn btn-primary" id="settingsSave">บันทึกการตั้งค่า</button>
+    </div>
+  </form>
+</main>
+
+<main class="shell page" data-page="zabbix" hidden>
+  <!-- ============================== DEPLOY FORM ============================== -->
+  <form id="form" class="deploy" autocomplete="off">
+
+    <section class="block block-target">
+      <header class="block-head">
+        <span class="kicker">01</span>
+        <h2>เครื่องปลายทาง</h2>
+        <span class="block-sub" id="vmpSub">เลือกจาก project หรือกรอก IP เอง</span>
+      </header>
+
+      <div class="vm-picker" id="vmPicker">
+        <div class="vmp-tools">
+          <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="vmpSearch" type="search" placeholder="ค้นหาชื่อเครื่อง / IP" spellcheck="false" autocomplete="off"></label>
+          <button type="button" class="icon-btn" id="vmpRefresh" title="โหลดรายชื่อเครื่องใหม่" aria-label="โหลดรายชื่อเครื่องใหม่"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+        </div>
+        <div class="vmp-filter" id="vmpFilter" role="group" aria-label="กรองเครื่อง">
+          <button type="button" class="on" data-f="all">ทั้งหมด <b id="vmpCntAll">0</b></button>
+          <button type="button" data-f="zbx">มี Zabbix <b id="vmpCntZbx">0</b></button>
+          <button type="button" data-f="none">ยังไม่มี / ไม่ทราบ <b id="vmpCntNone">0</b></button>
+          <button type="button" class="vmp-pickall" id="vmpPickAll">เลือกทั้งหมดที่แสดง</button>
+        </div>
+        <div class="vmp-mon" id="vmpMon" hidden></div>
+        <div class="vmp-list" id="vmpList" role="listbox" aria-label="เครื่องใน project"></div>
+        <div class="vmp-ip" id="vmpIp" hidden></div>
+      </div>
+
+      <div class="ssh-line" role="group" aria-label="SSH target">
+        <label class="seg seg-user">
+          <span class="seg-label">user</span>
+          <input name="username" required placeholder="ubuntu" spellcheck="false" autocapitalize="off">
+        </label>
+        <span class="seg-sep" aria-hidden="true">@</span>
+        <label class="seg seg-host">
+          <span class="seg-label">ip / hostname</span>
+          <input name="host" required placeholder="10.0.0.21" spellcheck="false" autocapitalize="off">
+        </label>
+        <span class="seg-sep" aria-hidden="true">:</span>
+        <label class="seg seg-port">
+          <span class="seg-label">port</span>
+          <input name="port" type="number" min="1" max="65535" value="22" required>
+        </label>
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          <span class="label">SSH password</span>
+          <span class="pw">
+            <input name="password" type="password" required autocomplete="new-password">
+            <button type="button" class="reveal" data-reveal="password" aria-label="แสดง/ซ่อนรหัสผ่าน" tabindex="-1">
+              <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </span>
+        </label>
+        <label class="field">
+          <span class="label">sudo password <em>ไม่บังคับ</em></span>
+          <span class="pw">
+            <input name="sudoPassword" type="password" placeholder="เหมือน SSH password" autocomplete="new-password">
+            <button type="button" class="reveal" data-reveal="sudoPassword" aria-label="แสดง/ซ่อนรหัสผ่าน" tabindex="-1">
+              <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </span>
+        </label>
+      </div>
+
+      <div class="probe">
+        <button type="button" id="btnTest" class="btn btn-outline">
+          <svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7zM12 16v5"/></svg>
+          <span>ทดสอบการเชื่อมต่อ</span>
+        </button>
+        <span class="probe-hint">ตรวจ OS, hostname และสิทธิ์ sudo ก่อนติดตั้ง</span>
+      </div>
+      <div id="probeCard" class="probe-card" aria-live="polite" hidden></div>
+    </section>
+
+    <section class="block block-svc">
+      <header class="block-head">
+        <span class="kicker">02</span>
+        <h2>Service</h2>
+      </header>
+
+      <div class="svc-pick" role="radiogroup" aria-label="Service">
+        <label class="svc">
+          <input type="radio" name="service" value="agent" checked>
+          <span class="svc-card">
+            <span class="svc-top">
+              <span class="svc-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9zM9 1.5V4M15 1.5V4M9 20v2.5M15 20v2.5M1.5 9H4M1.5 15H4M20 9h2.5M20 15h2.5"/></svg>
+              </span>
+              <span class="svc-radio" aria-hidden="true"></span>
+            </span>
+            <span class="svc-name">Zabbix Agent 2</span>
+            <span class="svc-desc">เก็บ metric ของเครื่องนี้ ส่งให้ Server / Proxy</span>
+            <span class="svc-tags"><i>MongoDB</i><i>MSSQL</i><i>PostgreSQL</i></span>
+          </span>
+        </label>
+        <label class="svc">
+          <input type="radio" name="service" value="proxy">
+          <span class="svc-card">
+            <span class="svc-top">
+              <span class="svc-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="12" r="2"/><path d="M5.6 6.3 9.6 10M5.6 17.7l4-3.7M15 12h3"/></svg>
+              </span>
+              <span class="svc-radio" aria-hidden="true"></span>
+            </span>
+            <span class="svc-name">Zabbix Proxy</span>
+            <span class="svc-desc">เก็บข้อมูลแทน Server ในเครือข่ายปลายทาง</span>
+            <span class="svc-tags"><i>MariaDB</i><i>PSK</i><i>Active</i></span>
+          </span>
+        </label>
+      </div>
+
+      <div class="field">
+        <span class="label">Zabbix version</span>
+        <div class="ver-row">
+          <div class="chips" id="verChips" role="group" aria-label="เลือก version"></div>
+          <input type="hidden" name="ZBX_VERSION" data-env="ZBX_VERSION" value="7.0">
+        </div>
+        <small class="hint" id="versionHint"></small>
+      </div>
+    </section>
+
+    <section class="block block-cfg">
+      <header class="block-head">
+        <span class="kicker">03</span>
+        <h2>ตั้งค่า</h2>
+        <span class="block-sub" id="configSub"></span>
+      </header>
+
+      <!-- ---------- Agent ---------- -->
+      <div data-service="agent" class="cfg">
+        <label class="field">
+          <span class="label">Server <b class="req">*</b></span>
+          <input name="agent_ZBX_SERVER" data-env="ZBX_SERVER" required placeholder="10.0.0.5  (หลายตัวคั่นด้วย ,)" spellcheck="false">
+          <small class="hint">IP/hostname ของ Zabbix Server หรือ Proxy ที่อนุญาตให้ดึงข้อมูลจาก agent (passive)</small>
+        </label>
+        <label class="field">
+          <span class="label">ServerActive</span>
+          <input name="agent_ZBX_SERVER_ACTIVE" data-env="ZBX_SERVER_ACTIVE" placeholder="เว้นว่าง = เหมือน Server" spellcheck="false">
+          <small class="hint">ปลายทางที่ agent ส่งข้อมูลไปหา (active) — ใส่ :port ได้</small>
+        </label>
+        <label class="field">
+          <span class="label">Firewall ในเครื่อง</span>
+          <select name="agent_FIREWALL" data-env="FIREWALL">
+            <option value="auto">auto — ถ้า ufw/firewalld เปิดอยู่ เพิ่ม rule TCP 10050-10051 ให้</option>
+            <option value="skip">skip — ไม่แตะ firewall</option>
+          </select>
+        </label>
+        <div class="zh-box" id="zhBox">
+          <label class="zh-toggle"><input type="checkbox" id="zhCreate"><span><b>สร้าง host ใน Zabbix Server หลังติดตั้งสำเร็จ</b><small id="zhHint"></small></span></label>
+          <div class="zh-fields" id="zhFields" hidden>
+            <label class="field"><span class="label">Host group <em id="zhGroupState"></em></span><input id="zhGroups" list="zhGroupList" spellcheck="false" autocomplete="off" placeholder="ชื่อ project"></label>
+            <label class="field"><span class="label">ผ่าน proxy <em>ไม่บังคับ</em></span><input id="zhProxy" list="zhProxyList" spellcheck="false" autocomplete="off" placeholder="เว้นว่าง = Server ดึงเอง"></label>
+            <div class="field zh-tpl"><span class="label">Template</span>
+              <div class="zh-tpl-row">
+                <div class="zh-os" role="radiogroup" aria-label="ระบบปฏิบัติการ">
+                  <button type="button" data-os="linux" aria-pressed="true">Linux</button>
+                  <button type="button" data-os="windows" aria-pressed="false">Windows</button>
+                  <button type="button" data-os="custom" aria-pressed="false">กำหนดเอง</button>
+                </div>
+                <input id="zhTemplates" list="zhTplList" spellcheck="false" autocomplete="off" placeholder="ชื่อ template (คั่นด้วย ,)">
+              </div>
+            </div>
+          </div>
+          <datalist id="zhGroupList"></datalist><datalist id="zhTplList"></datalist><datalist id="zhProxyList"></datalist>
+        </div>
+        <p class="note"><b>HostnameItem=system.hostname</b> — Host name ใน Zabbix ต้องตรงกับ hostname ของเครื่อง</p>
+      </div>
+
+      <!-- ---------- Proxy ---------- -->
+      <div data-service="proxy" class="cfg" hidden>
+        <div class="grid-2">
+          <label class="field">
+            <span class="label">Zabbix Server <b class="req">*</b></span>
+            <input name="proxy_ZBX_SERVER" data-env="ZBX_SERVER" value="stargazer.nipa.cloud" required spellcheck="false">
+          </label>
+          <label class="field">
+            <span class="label">Proxy hostname</span>
+            <input name="proxy_PROXY_HOSTNAME" data-env="PROXY_HOSTNAME" placeholder="เว้นว่าง = hostname ของเครื่อง" spellcheck="false">
+          </label>
+          <label class="field">
+            <span class="label">Proxy mode</span>
+            <select name="proxy_PROXY_MODE" data-env="PROXY_MODE">
+              <option value="active">Active — proxy ต่อออกไปหา Server</option>
+              <option value="passive">Passive — Server ต่อเข้ามาหา proxy</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">Encryption</span>
+            <select name="proxy_ENCRYPTION" data-env="ENCRYPTION">
+              <option value="psk">PSK (แนะนำ)</option>
+              <option value="none">ไม่เข้ารหัส</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" data-when="proxy_ENCRYPTION=psk">
+          <span class="label">PSK Identity</span>
+          <input name="proxy_PSK_IDENTITY" data-env="PSK_IDENTITY" placeholder="เว้นว่าง = PSK_<proxy hostname>" spellcheck="false">
+          <small class="hint">PSK key จะถูกสุ่มให้ และแสดงพร้อมปุ่มคัดลอกเมื่อติดตั้งเสร็จ</small>
+        </label>
+
+        <details class="disclosure">
+          <summary>
+            <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+            ตั้งค่าเพิ่มเติม <span>Database · Timeout</span>
+          </summary>
+          <div class="grid-2">
+            <label class="field">
+              <span class="label">Database</span>
+              <select name="proxy_DB_ENGINE" data-env="DB_ENGINE">
+                <option value="mariadb">MariaDB — ติดตั้งใหม่</option>
+                <option value="mysql">MySQL — ติดตั้งใหม่ (Ubuntu)</option>
+                <option value="existing">ใช้ MySQL/MariaDB ที่มีอยู่</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="label">Timeout (วินาที)</span>
+              <input name="proxy_TIMEOUT" data-env="TIMEOUT" type="number" min="1" max="30" value="4">
+            </label>
+          </div>
+          <label class="field" data-when="proxy_DB_ENGINE=existing">
+            <span class="label">DB host</span>
+            <input name="proxy_DB_HOST" data-env="DB_HOST" value="localhost" spellcheck="false">
+          </label>
+          <div class="grid-2">
+            <label class="field">
+              <span class="label">DB password <em>user zabbix</em></span>
+              <input name="proxy_DB_PASS" data-env="DB_PASS" type="password" placeholder="default ของ script" autocomplete="new-password">
+            </label>
+            <label class="field">
+              <span class="label">DB admin password <em>root</em></span>
+              <input name="proxy_DB_ADMIN_PASS" data-env="DB_ADMIN_PASS" type="password" placeholder="เมื่อเข้า socket ไม่ได้" autocomplete="new-password">
+            </label>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ---------- Windows: ติดตั้งผ่านสคริปต์ (Windows VM ไม่มี SSH/WinRM) ---------- -->
+    <section class="block block-win" id="winBox" aria-label="ติดตั้งบน Windows" hidden>
+      <header class="block-head">
+        <span class="kicker">windows</span>
+        <h2>ติดตั้ง Zabbix Agent 2 บน Windows</h2>
+        <span class="block-sub" id="winSub"></span>
+      </header>
+
+      <div id="winNote"></div>
+
+      <div class="grid-2 win-fields">
+        <label class="field">
+          <span class="label">Host name <b class="req">*</b></span>
+          <input id="winHost" spellcheck="false" autocapitalize="off" maxlength="63" placeholder="WIN-SRV-01">
+          <small class="hint">ตั้งเป็น Hostname ของ agent — ต้องตรงกับชื่อ host ใน Zabbix</small>
+        </label>
+        <label class="field">
+          <span class="label">ก่อนติดตั้ง</span>
+          <span class="win-links" id="winLinks"></span>
+          <small class="hint">ต้องเปิด TCP 10050 จาก Zabbix Server/Proxy เข้าเครื่องนี้</small>
+        </label>
+      </div>
+
+      <ol class="win-steps" id="winSteps"></ol>
+
+      <div class="win-script-head">
+        <span class="label">สคริปต์ PowerShell — วางในหน้าต่าง Run as Administrator</span>
+        <span class="win-script-tools">
+          <button type="button" class="btn btn-ghost btn-sm" id="winCopy" disabled>คัดลอก</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="winDownload" disabled>ดาวน์โหลด .ps1</button>
+        </span>
+      </div>
+      <pre id="winScript" class="win-script" tabindex="0"></pre>
+
+      <div class="win-foot">
+        <button type="button" class="btn btn-primary" id="winHostCreate" disabled>สร้าง host ใน Zabbix</button>
+        <span class="hint" id="winHostHint"></span>
+      </div>
+    </section>
+
+    <details class="preview" aria-label="คำสั่งที่จะรัน">
+      <summary class="preview-head">
+        <span><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>ดูคำสั่งที่จะรันบนเครื่องปลายทาง</span>
+        <button type="button" class="text-btn" id="copyCmd">คัดลอก</button>
+      </summary>
+      <pre id="cmdPreview"></pre>
+    </details>
+
+    <div class="deploy-foot">
+      <button type="submit" class="btn btn-deploy" id="btnInstall">
+        <span id="deployLabel">ติดตั้ง</span>
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+      <div id="formError" class="form-error" role="alert" hidden></div>
+    </div>
+  </form>
+
+  <!-- ============================== CONSOLE ============================== -->
+  <div class="side">
+    <!-- แสดงเมื่อเปิดงาน (กดติดตั้ง / เลือกจากประวัติ): log สด ความคืบหน้า และผลลัพธ์ -->
+    <section class="console" aria-label="ความคืบหน้าการติดตั้ง" hidden>
+      <div class="console-head">
+        <div class="ch-title">
+          <span class="kicker" id="jobKicker">การติดตั้ง</span>
+          <h2 id="jobTitle">ยังไม่มีงาน</h2>
+          <div class="ch-meta" id="jobMeta"></div>
+        </div>
+        <div class="ch-actions">
+          <span class="status" id="jobBadge" hidden></span>
+          <button type="button" id="btnCancel" class="btn btn-danger btn-sm" hidden>ยกเลิก</button>
+          <a id="btnDownload" class="btn btn-ghost btn-sm" hidden>
+            <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>log
+          </a>
+          <button type="button" class="icon-btn sm" id="btnCloseJob" title="ปิด (งานยังทำงานต่อเบื้องหลัง)" aria-label="ปิด">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <ol class="stages" id="stages" hidden></ol>
+      <div id="result" class="result" hidden></div>
+
+      <div class="log-bar" id="logBar" hidden>
+        <div class="filters" role="group" aria-label="กรอง log">
+          <button type="button" class="filter on" data-filter="all">ทั้งหมด <b id="cntAll">0</b></button>
+          <button type="button" class="filter f-warn" data-filter="warn">คำเตือน <b id="cntWarn">0</b></button>
+          <button type="button" class="filter f-fail" data-filter="fail">ข้อผิดพลาด <b id="cntFail">0</b></button>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoscroll" checked><span class="track"></span>ติดตามบรรทัดล่าสุด</label>
+      </div>
+
+      <div id="log" class="log" data-filter="all" tabindex="0" aria-label="installation log" hidden></div>
+    </section>
+
+    <!-- ติดตั้งหลายเครื่อง: สถานะของแต่ละเครื่องในชุดล่าสุด -->
+    <section class="batch" id="batchPanel" aria-label="ติดตั้งหลายเครื่อง" hidden></section>
+
+    <section class="history" aria-label="ประวัติการติดตั้ง">
+      <header class="block-head">
+        <span class="kicker">runs</span>
+        <h2>ประวัติการติดตั้ง</h2>
+        <span class="block-sub">เก็บในหน่วยความจำ server 24 ชม.</span>
+      </header>
+      <ul class="runs" id="jobs"><li class="runs-empty">ยังไม่มีประวัติ</li></ul>
+    </section>
+  </div>
+</main>
+
+<!-- ============================== SECURITY GROUPS ============================== -->
+<main class="shell sg-shell page" data-page="sg" hidden>
+  <aside class="sg-side">
+    <section class="card-plain" aria-label="Project" id="sgProjCard"></section>
+
+    <section class="card-plain" aria-label="ประวัติการเปลี่ยนแปลง">
+      <header class="block-head">
+        <span class="kicker">audit</span>
+        <h2>การเปลี่ยนแปลงล่าสุด</h2>
+      </header>
+      <ul class="audit" id="auditList"><li class="audit-empty">ยังไม่มี</li></ul>
+    </section>
+  </aside>
+
+  <section class="sg-main" aria-label="Security Groups">
+    <div class="sg-head">
+      <div class="sg-title">
+        <span class="kicker" id="sgKicker">security groups</span>
+        <h2 id="sgProjectName">ยังไม่ได้เชื่อมต่อ project</h2>
+        <div class="ch-meta" id="sgMeta"></div>
+      </div>
+      <div class="sg-tools">
+        <label class="search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+          <input id="sgSearch" type="search" placeholder="ค้นหา group / port / IP / เครื่อง" spellcheck="false" disabled>
+        </label>
+        <button type="button" class="icon-btn" id="sgRefresh" title="โหลดใหม่" aria-label="โหลดใหม่" disabled>
+          <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="sgCreate" disabled>
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>สร้าง group
+        </button>
+      </div>
+    </div>
+
+    <div class="sg-table-wrap">
+      <table class="sg-table" id="sgTable" hidden>
+        <thead>
+          <tr>
+            <th class="c-check"><input type="checkbox" id="sgCheckAll" aria-label="เลือกทั้งหมด"></th>
+            <th>Group</th>
+            <th class="c-num">Inbound</th>
+            <th class="c-num">Outbound</th>
+            <th>ใช้กับ</th>
+            <th class="c-exp"></th>
+          </tr>
+        </thead>
+        <tbody id="sgBody"></tbody>
+      </table>
+      <div class="sg-empty" id="sgEmpty">
+        <div class="sg-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <h3>เชื่อมต่อ project เพื่อเริ่ม</h3>
+        <p>กรอก Application Credential ทางซ้าย — ดู rule และเครื่องที่ใช้แต่ละ group, เพิ่ม/ลบ rule ทีละหลาย group พร้อมดูสิ่งที่จะเปลี่ยนก่อนยืนยันทุกครั้ง</p>
+      </div>
+    </div>
+
+    <div class="pager" id="sgPager" hidden></div>
+
+    <div class="bulkbar" id="bulkBar" hidden>
+      <span class="bulk-count"><b id="bulkCount">0</b> group ที่เลือก <small id="bulkServers"></small></span>
+      <div class="bulk-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="bulkClear">ล้าง</button>
+        <button type="button" class="btn btn-danger btn-sm" id="bulkDelete">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>ลบ group
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="bulkRemove">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>ลบ rule ที่ตรงกัน
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="bulkDetach">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 10h6"/></svg>เอาออกจากเครื่อง
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="bulkAttach">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>ใส่ให้เครื่อง
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="bulkAdd">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>เพิ่ม rule
+        </button>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<!-- ============================== MEMBERS ============================== -->
+<main class="page members" data-page="members" hidden>
+  <section class="card-plain mem-card" aria-label="สมาชิกใน project">
+    <div class="mem-head">
+      <div>
+        <h2>สมาชิกใน project</h2>
+        <p class="mem-meta" id="memMeta"></p>
+      </div>
+      <div class="sg-tools mem-tools">
+        <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="memSearch" type="search" placeholder="ค้นหา email / user id / role" spellcheck="false" autocomplete="off"></label>
+        <select id="memRole" class="mem-role-filter" aria-label="กรองตาม role"></select>
+        <button type="button" class="icon-btn" id="memRefresh" title="โหลดใหม่" aria-label="โหลดใหม่"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+        <button type="button" class="icon-btn" id="memExport" title="ดาวน์โหลดรายชื่อ (CSV)" aria-label="ดาวน์โหลดรายชื่อ CSV"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+        <button type="button" class="btn btn-ghost btn-sm" id="memAddOther" title="เพิ่มสมาชิกให้ project ใดก็ได้ ด้วย project ID หรือชื่อ">เพิ่มให้ project อื่น</button>
+        <button type="button" class="btn btn-primary btn-sm" id="memAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>เพิ่มสมาชิก</button>
+      </div>
+    </div>
+    <div id="memNote" class="mem-note" hidden></div>
+    <div class="mem-table-wrap">
+      <table class="mem-table">
+        <thead><tr><th>User</th><th>User ID</th><th>Domain</th><th>Role</th><th class="mem-act-h"><span class="sr-only">จัดการ</span></th></tr></thead>
+        <tbody id="memBody"></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card-plain mem-history" aria-label="ประวัติการเปลี่ยนสมาชิก">
+    <div class="mem-history-head">
+      <h2>ประวัติการเปลี่ยนสมาชิก</h2>
+      <span class="hint">ทำผ่านเว็บนี้ · เก็บใน data/audit.jsonl</span>
+    </div>
+    <ul class="audit" id="memAudit"></ul>
+  </section>
+</main>
+
+<!-- ============================== VM ============================== -->
+<main class="page vms" data-page="vms" hidden>
+  <div id="vxList" class="vx-list-wrap">
+    <section class="card-plain mem-card" aria-label="เครื่องใน project">
+      <div class="mem-head">
+        <div>
+          <h2>เครื่อง (VM) ใน project</h2>
+          <p class="mem-meta" id="vmMeta"></p>
+        </div>
+        <div class="sg-tools mem-tools">
+          <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="vmSearch" type="search" placeholder="ค้นหาชื่อ / IP / flavor / group" spellcheck="false" autocomplete="off"></label>
+          <select id="vmStatus" class="mem-role-filter" aria-label="กรองตามสถานะ"></select>
+          <button type="button" class="icon-btn" id="vmRefresh" title="โหลดใหม่" aria-label="โหลดใหม่"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+        </div>
+      </div>
+      <div class="vx-quota" id="vmQuota" hidden></div>
+      <div id="vmNote" class="mem-note fail" hidden></div>
+      <div class="mem-table-wrap">
+        <table class="mem-table vx-table">
+          <thead id="vmHead"><tr>
+            <th data-sort="name">ชื่อเครื่อง</th>
+            <th data-sort="status">สถานะ</th>
+            <th data-sort="spec">Spec</th>
+            <th data-sort="disk">Volumes</th>
+            <th>IP <span class="vx-th-sub">ภายใน / public</span></th>
+            <th>Security groups</th>
+            <th data-sort="created">สร้างเมื่อ</th>
+            <th class="mem-act-h"><span class="sr-only">จัดการ</span></th>
+          </tr></thead>
+          <tbody id="vmBody"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="vmPager" hidden></div>
+    </section>
+  </div>
+  <div id="vxDetail" class="vx-detail" hidden></div>
+</main>
+
+<!-- rule builder / plan / result -->
+<dialog id="ruleDlg" class="dlg dlg-wide">
+  <div class="rd">
+    <header class="rd-head">
+      <div>
+        <span class="kicker" id="rdKicker">เพิ่ม rule</span>
+        <h3 id="rdTitle"></h3>
+      </div>
+      <ol class="rd-steps" aria-label="ขั้นตอน">
+        <li data-step="1" id="rdStep1Label">กำหนด rule</li>
+        <li data-step="2">ตรวจสอบ</li>
+        <li data-step="3">ผลลัพธ์</li>
+      </ol>
+      <button type="button" class="icon-btn" id="rdClose" aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+
+    <div class="rd-body" id="rdStep1">
+      <div class="rd-targets" id="rdTargets"></div>
+      <div class="presets" id="rdPresets"></div>
+      <div class="vm-pick" id="rdServers" hidden></div>
+      <div class="rule-rows" id="rdRows"></div>
+      <button type="button" class="text-btn add-row" id="rdAddRow">+ เพิ่มแถว</button>
+      <p class="hint" id="rdRuleHint">remote ใส่ได้หลายค่า คั่นด้วย , หรือเว้นวรรค — 1 ค่า = 1 rule · IP เดี่ยวจะกลายเป็น /32 · ปล่อย port ว่าง = ทุก port</p>
+      <div id="rdError" class="form-error" role="alert" hidden></div>
+    </div>
+
+    <div class="rd-body" id="rdStep2" hidden></div>
+    <div class="rd-body" id="rdStep3" hidden></div>
+
+    <footer class="rd-foot" id="rdFoot"></footer>
+  </div>
+</dialog>
+
+<dialog id="dlg" class="dlg">
+  <form method="dialog">
+    <h3 id="dlgTitle"></h3>
+    <div id="dlgBody" class="dlg-body"></div>
+    <div class="dlg-actions">
+      <button value="alt" class="btn btn-ghost dlg-alt" id="dlgAlt" hidden></button>
+      <button value="cancel" class="btn btn-ghost">ยกเลิก</button>
+      <button value="ok" class="btn btn-primary" id="dlgOk">ยืนยัน</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<!-- ES module: แต่ละไฟล์มี scope ของตัวเอง — shell.js เป็นจุดเริ่ม แล้ว import core.js และทุกหน้า (ตรวจด้วย npm run check) -->
+<script type="module" src="shell.js"></script>
+</body>
+</html>

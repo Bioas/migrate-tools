@@ -1,0 +1,12 @@
+node_modules/
+# credential / secret — ห้าม commit
+.env
+.env.*
+# audit log ของการเปลี่ยนแปลง (มีชื่อผู้ใช้ / project)
+data/
+.tmp-*
+# ผลลัพธ์ npm run build:exe
+dist/
+
+# log
+*.log
