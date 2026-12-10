@@ -53,6 +53,7 @@
   <div class="top-actions">
     <button type="button" class="update-chip" id="updateChip" hidden></button>
     <span class="live-chip" id="activeChip" hidden><i></i><span id="activeText"></span></span>
+    <button type="button" class="icon-btn" id="reloadBtn" title="รีเฟรช (F5)" aria-label="รีเฟรช" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></button>
     <a class="icon-btn" href="#/settings" id="settingsLink" title="ตั้งค่า" aria-label="ตั้งค่า"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
     <button type="button" class="icon-btn" id="themeToggle" title="สลับธีมมืด/สว่าง" aria-label="สลับธีมมืด/สว่าง">
       <svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
@@ -111,9 +112,18 @@
     <p>ค่าเริ่มต้นที่ใช้เติมฟอร์มให้อัตโนมัติ</p>
   </section>
 
+  <div class="set-layout">
+    <nav class="set-nav" id="setNav" aria-label="หมวดการตั้งค่า">
+      <button type="button" data-sec="zabbix"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg></span><span class="set-nav-text"><b>Zabbix</b><small>ค่าเริ่มต้นของฟอร์มติดตั้ง</small></span></button>
+      <button type="button" data-sec="admin"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><span class="set-nav-text"><b>เครื่อง admin</b><small>openstack CLI สำหรับเพิ่มสมาชิก</small></span><i class="nav-dot" id="navDot-admin" title=""></i></button>
+      <button type="button" data-sec="zapi"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg></span><span class="set-nav-text"><b>Zabbix API</b><small>ดู/สร้าง host หลังติดตั้ง</small></span><i class="nav-dot" id="navDot-zapi" title=""></i></button>
+      <button type="button" data-sec="vm"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="set-nav-text"><b>เครื่องใน project</b><small>การเลือกเครื่องในหน้า Zabbix</small></span></button>
+      <button type="button" data-sec="proj"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="set-nav-text"><b>ค่าเฉพาะ project</b><small>แทนค่ากลางทีละ project</small></span></button>
+      <button type="button" data-sec="sys"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg></span><span class="set-nav-text"><b>ระบบ</b><small>ค่าจาก environment ของ server</small></span></button>
+    </nav>
   <form id="settingsForm" class="settings-form" autocomplete="off" novalidate>
-    <section class="card-plain set-card">
-      <header class="set-head"><h2>Zabbix — ค่าเริ่มต้นของฟอร์มติดตั้ง</h2><p>ใช้กับทุก project ยกเว้น project ที่ตั้งค่าเฉพาะไว้ด้านล่าง</p></header>
+    <section class="card-plain set-card" data-sec="zabbix">
+      <header class="set-head"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg></span><div><h2>Zabbix — ค่าเริ่มต้นของฟอร์มติดตั้ง</h2><p>ใช้กับทุก project ยกเว้น project ที่ตั้งค่าเฉพาะไว้ด้านล่าง</p></div></header>
       <div class="set-grid">
         <label class="field"><span class="label">Service เริ่มต้น</span>
           <select name="zabbix.service"><option value="agent">Zabbix Agent 2</option><option value="proxy">Zabbix Proxy</option></select></label>
@@ -144,8 +154,8 @@
       </div>
     </section>
 
-    <section class="card-plain set-card">
-      <header class="set-head"><h2>เครื่อง admin (openstack CLI)</h2><p>ใช้เพิ่มสมาชิกเข้า project ผ่าน SSH + openrc · password เก็บที่ server เท่านั้น</p></header>
+    <section class="card-plain set-card" data-sec="admin">
+      <header class="set-head"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><div><h2>เครื่อง admin (openstack CLI)</h2><p>ใช้เพิ่มสมาชิกเข้า project ผ่าน SSH + openrc · password เก็บที่ server เท่านั้น</p></div></header>
       <div class="set-grid">
         <label class="field"><span class="label">Host</span><input name="adminHost.host" class="mono-input" placeholder="10.11.217.12" spellcheck="false" autocomplete="off"></label>
         <label class="field"><span class="label">SSH port</span><input name="adminHost.port" type="number" min="1" max="65535" class="mono-input"></label>
@@ -165,8 +175,8 @@
       <p class="hint" id="admKey"></p>
     </section>
 
-    <section class="card-plain set-card">
-      <header class="set-head"><h2>Zabbix Server API</h2><p>ดูว่าเครื่องไหนอยู่ใน Zabbix แล้ว และสร้าง host หลังติดตั้ง · token เก็บที่ server เท่านั้น</p></header>
+    <section class="card-plain set-card" data-sec="zapi">
+      <header class="set-head"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg></span><div><h2>Zabbix Server API</h2><p>ดูว่าเครื่องไหนอยู่ใน Zabbix แล้ว และสร้าง host หลังติดตั้ง · token เก็บที่ server เท่านั้น</p></div></header>
       <div class="set-grid zapi-grid">
         <label class="field"><span class="label">URL</span>
           <input name="zabbixApi.url" class="mono-input" placeholder="https://stargazer.nipa.cloud" spellcheck="false" autocomplete="off"></label>
@@ -191,8 +201,8 @@
       <p class="hint">token ต้องมีสิทธิ์อ่าน host / proxy และเขียน host · การสร้าง host group ใหม่ต้องเป็น Super admin · สร้าง token ที่ Zabbix: Users → API tokens</p>
     </section>
 
-    <section class="card-plain set-card">
-      <header class="set-head"><h2>เครื่องใน project</h2><p>การเลือกเครื่องในหน้า Zabbix</p></header>
+    <section class="card-plain set-card" data-sec="vm">
+      <header class="set-head"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><div><h2>เครื่องใน project</h2><p>การเลือกเครื่องในหน้า Zabbix</p></div></header>
       <div class="set-grid">
         <label class="field"><span class="label">IP ที่ใช้ SSH เมื่อเลือกเครื่อง <em>private ต้องอยู่วงเดียวกันหรือต่อ VPN</em></span>
           <select name="vm.ipPreference">
@@ -203,22 +213,24 @@
       </div>
     </section>
 
-    <section class="card-plain set-card">
-      <header class="set-head"><h2>ค่าเฉพาะ project</h2><p>เว้นว่าง = ใช้ค่ากลางด้านบน · แสดงเฉพาะ project ที่เชื่อมต่ออยู่และ project ที่เคยตั้งค่าไว้</p></header>
+    <section class="card-plain set-card" data-sec="proj">
+      <header class="set-head"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><div><h2>ค่าเฉพาะ project</h2><p>เว้นว่าง = ใช้ค่ากลางด้านบน · แสดงเฉพาะ project ที่เชื่อมต่ออยู่และ project ที่เคยตั้งค่าไว้</p></div></header>
       <div id="projSettings" class="proj-settings"></div>
     </section>
 
-    <section class="card-plain set-card">
-      <header class="set-head"><h2>ระบบ</h2><p>ค่าจาก environment ของ server — แก้ได้ด้วยการตั้ง env แล้ว start server ใหม่</p></header>
+    <section class="card-plain set-card" data-sec="sys">
+      <header class="set-head"><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg></span><div><h2>ระบบ</h2><p>ค่าจาก environment ของ server — แก้ได้ด้วยการตั้ง env แล้ว start server ใหม่</p></div></header>
       <dl class="summary" id="sysInfo"></dl>
     </section>
 
     <div class="set-foot">
+      <span class="set-dirty" id="setDirty" hidden><i></i>มีการแก้ที่ยังไม่ได้บันทึก</span>
       <div id="settingsError" class="form-error" role="alert" hidden></div>
       <button type="button" class="btn btn-ghost" id="settingsReset">คืนค่าที่บันทึกไว้</button>
       <button type="submit" class="btn btn-primary" id="settingsSave">บันทึกการตั้งค่า</button>
     </div>
   </form>
+  </div>
 </main>
 
 <main class="shell page" data-page="zabbix" hidden>

@@ -1,6 +1,6 @@
 {
   "name": "migration-tools",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Web UI ติดตั้ง Zabbix Agent 2 / Zabbix Proxy ผ่าน SSH",
   "main": "electron/main.js",
   "private": true,

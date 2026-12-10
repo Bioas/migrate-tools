@@ -449,3 +449,73 @@ button.role-pill:hover, button.role-pill.on { box-shadow: inset 0 0 0 1px curren
 
 .update-chip { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; cursor: pointer; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); }
 .update-chip:disabled { opacity: .6; cursor: wait; }
+
+/* ---------- หน้าต่างโปรแกรม (Electron): แถบบนลากหน้าต่างได้ · เว้นมุมขวาให้ปุ่มย่อ/ขยาย/ปิดของ Windows ---------- */
+.in-app .topbar {
+  -webkit-app-region: drag;
+  padding-right: max(0px, calc(150px - (100vw - 1480px) / 2));
+}
+.in-app .topbar a, .in-app .topbar button, .in-app .topbar select, .in-app .topbar label, .in-app .topbar .live-chip { -webkit-app-region: no-drag; }
+
+/* ---------- ตั้งค่า (ออกแบบใหม่): เมนูหมวดด้านซ้าย + แสดงทีละหมวด ---------- */
+.set-layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 24px; align-items: start; max-width: 1180px; }
+.set-nav {
+  position: sticky; top: 16px; display: grid; gap: 4px; padding: 8px;
+  border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
+}
+.set-nav button {
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px;
+  border: 0; border-radius: 12px; background: transparent; color: var(--text-2); font: inherit; text-align: left; cursor: pointer;
+}
+.set-nav button:hover { background: var(--surface-2); color: var(--text); }
+.set-nav button.on { background: var(--accent-soft); color: var(--text); }
+.set-nav button.on .set-ico { background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 16px -8px var(--accent); }
+.set-nav-text { display: grid; min-width: 0; }
+.set-nav-text b { font-size: 13.5px; font-weight: 650; }
+.set-nav-text small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-dot { margin-left: auto; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.nav-dot.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.set-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-3); color: var(--text-2); transition: background .15s, color .15s; }
+.set-ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.settings-form { max-width: none; min-width: 0; gap: 14px; }
+.set-card { display: grid; gap: 18px; padding: 0; overflow: hidden; border-radius: 18px; }
+.set-card[hidden] { display: none; }
+.set-head {
+  display: flex; align-items: center; gap: 14px; padding: 20px 24px;
+  border-bottom: 1px solid var(--line); background: linear-gradient(180deg, var(--surface-2), transparent);
+}
+.set-head .set-ico { width: 42px; height: 42px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.set-head h2 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.set-head p { margin-top: 3px; }
+.set-card > :not(.set-head) { margin-left: 24px; margin-right: 24px; }
+.set-card > :last-child { margin-bottom: 24px; }
+.set-sub { display: flex; align-items: center; gap: 12px; border-top: 0; padding-top: 6px; color: var(--text); font-size: 13px; }
+.set-sub::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* ช่องติ๊ก → สวิตช์ */
+.set-card .check-field { align-self: center; min-height: 46px; padding: 10px 14px; gap: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); cursor: pointer; }
+.set-card .check-field input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 38px; height: 22px; padding: 0;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-3); cursor: pointer; transition: background .15s, border-color .15s;
+}
+.set-card .check-field input[type=checkbox]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--text-2); transition: transform .15s, background .15s;
+}
+.set-card .check-field input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.set-card .check-field input[type=checkbox]:checked::after { transform: translateX(16px); background: #fff; }
+.set-card .zapi-actions .check-field { min-height: 40px; padding: 6px 12px; }
+
+/* แถบบันทึก */
+.set-foot { padding: 12px 16px; gap: 12px; border-radius: 16px; }
+.set-foot .form-error { margin: 0; }
+.set-dirty { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; color: var(--warn); font-size: 13px; }
+.set-dirty i { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+
+@media (max-width: 900px) {
+  .set-layout { grid-template-columns: minmax(0, 1fr); }
+  .set-nav { position: static; display: flex; overflow-x: auto; }
+  .set-nav button { width: auto; flex: none; }
+  .set-nav-text small { display: none; }
+}

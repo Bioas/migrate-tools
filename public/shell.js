@@ -220,9 +220,35 @@ function fillFields(prefix, obj) {
   }
 }
 
+// เมนูหมวดด้านซ้าย: แสดงทีละหมวด จำหมวดล่าสุดไว้ · ตัวบอกว่ามีการแก้ที่ยังไม่บันทึก
+const SET_TAB_KEY = 'ops-console:settings-tab';
+function showSettingsTab(sec) {
+  $$('.set-card', sf).forEach((c) => { c.hidden = c.dataset.sec !== sec; });
+  $$('#setNav button').forEach((b) => b.classList.toggle('on', b.dataset.sec === sec));
+  try { localStorage.setItem(SET_TAB_KEY, sec); } catch { /* ignore */ }
+}
+function setupSettingsUi() {
+  $('#setNav').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-sec]');
+    if (b) showSettingsTab(b.dataset.sec);
+  });
+  let last = null;
+  try { last = localStorage.getItem(SET_TAB_KEY); } catch { /* ignore */ }
+  showSettingsTab($$('.set-card', sf).some((c) => c.dataset.sec === last) ? last : 'zabbix');
+  const dirty = () => { $('#setDirty').hidden = false; };
+  sf.addEventListener('input', dirty);
+  sf.addEventListener('change', dirty);
+}
+function navDot(sec, on, tip) {
+  const d = $(`#navDot-${sec}`);
+  d.classList.toggle('on', on);
+  d.title = tip;
+}
+
 function renderSettings() {
   const s = shell.settings || FALLBACK_SETTINGS;
   $('#settingsError').hidden = true;
+  $('#setDirty').hidden = true;
   fillFields('zabbix', s.zabbix);
   fillFields('vm', s.vm);
   fillFields('zabbixApi', s.zabbixApi || { url: '' });
@@ -233,6 +259,7 @@ function renderSettings() {
   $('#admPw').placeholder = adm.passwordSet ? '•••••••• (ตั้งไว้แล้ว — เว้นว่างเพื่อใช้ค่าเดิม)' : 'SSH password';
   $('#admPwState').textContent = adm.passwordSet ? 'ตั้งไว้แล้ว' : 'ยังไม่ได้ตั้ง';
   $('#admClearWrap').hidden = !adm.passwordSet;
+  navDot('admin', Boolean(adm.passwordSet), adm.passwordSet ? 'ตั้ง password ไว้แล้ว' : 'ยังไม่ได้ตั้ง password');
   $('#admClear').checked = false;
   $('#admResult').replaceChildren();
   const fp = s.adminHost && s.adminHost.fingerprint;
@@ -245,6 +272,7 @@ function renderSettings() {
   $('#zapiToken').placeholder = tokenSet ? '•••••••• (ตั้งไว้แล้ว — เว้นว่างเพื่อใช้ค่าเดิม)' : 'วาง API token';
   $('#zapiTokenState').textContent = tokenSet ? 'ตั้งไว้แล้ว' : 'ยังไม่ได้ตั้ง';
   $('#zapiClearWrap').hidden = !tokenSet;
+  navDot('zapi', tokenSet, tokenSet ? 'ตั้ง token ไว้แล้ว' : 'ยังไม่ได้ตั้ง token');
   $('#zapiClear').checked = false;
   $('#zapiResult').replaceChildren();
 
@@ -418,6 +446,22 @@ function keepPresence() {
   };
 }
 
+// ------------------------------------------------------------ หน้าต่างโปรแกรม (Electron — electron/preload.js)
+// แถบบนใช้ลากหน้าต่าง (CSS .in-app) · ปุ่มย่อ/ขยาย/ปิดของ Windows วางทับมุมขวา สีตามธีม · ปุ่มรีเฟรช
+function setupAppWindow() {
+  if (!window.appShell) return;
+  document.documentElement.classList.add('in-app');
+  const btn = $('#reloadBtn');
+  btn.hidden = false;
+  btn.addEventListener('click', () => window.appShell.reload());
+  const syncTheme = () => {
+    const t = document.documentElement.dataset.theme;
+    window.appShell.setTheme((t || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark');
+  };
+  new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  syncTheme();
+}
+
 // ------------------------------------------------------------ อัปเดตโปรแกรม
 async function checkUpdate() {
   const chip = $('#updateChip');
@@ -444,6 +488,8 @@ async function checkUpdate() {
 
 // ------------------------------------------------------------ init
 keepPresence();
+setupSettingsUi();
+setupAppWindow();
 checkUpdate();
 (async () => {
   await Promise.all([loadShellSettings(), loadProjectList()]);
