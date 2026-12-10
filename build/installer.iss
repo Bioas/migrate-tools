@@ -1,74 +1,57 @@
-; Nipa Ops Console — Windows installer (Inno Setup 6)
-; build: npm run build:installer   (ต้อง npm run build:exe ก่อน)
+; Nipa Ops Console — Setup.exe (ไฟล์เดียว)
+;
+; Inno Setup ใช้เป็นแค่ตัวห่อ: แตก payload (โฟลเดอร์แอปทั้งชุด) ลง temp แล้วเปิดตัวติดตั้งของแอปเอง
+; (NipaOpsConsole.exe --installer → หน้าการ์ดแบบ M HUB, electron/installer.js) แล้วจบโดยไม่แสดง wizard ของ Inno
+; argument ของ Inno ที่ระบบอัปเดตในแอปใช้ยังใช้ได้: /VERYSILENT → --silent, /launch=1 → --launch, /DIR= /LOG=
+;
+; build: npm run build:app && npm run build:installer  (build-installer.js สร้าง dist\payload.tar ให้ก่อน)
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
 
 [Setup]
-AppId={{6C1D2B7E-4F3A-4E0B-9A55-2D7B0C8E41A3}
+AppId={{9F0E7B2A-6A31-4C8D-8E54-1B7C5D2A90F4}
 AppName=Nipa Ops Console
 AppVersion={#AppVersion}
-AppPublisher=Nipa Ops
-; ติดตั้งแบบ per-user — ไม่ต้องใช้สิทธิ์ admin และ .env ข้าง .exe แก้ไขได้
+CreateAppDir=no
+Uninstallable=no
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
-DefaultDirName={autopf}\Nipa Ops Console
-DefaultGroupName=Nipa Ops Console
-DisableProgramGroupPage=yes
 OutputDir=..\dist
 OutputBaseFilename=NipaOpsConsole-Setup-{#AppVersion}
 SetupIconFile=..\public\app-icon.ico
-UninstallDisplayIcon={app}\NipaOpsConsole.exe
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; แอปไม่มีหน้าต่างให้ Restart Manager สั่งปิด — ปิดเองใน PrepareToInstall แทน
-CloseApplications=no
-RestartApplications=no
-
-[Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\dist\NipaOpsConsole.exe"; DestDir: "{app}"; Flags: ignoreversion
-
-[Icons]
-Name: "{autoprograms}\Nipa Ops Console"; Filename: "{app}\NipaOpsConsole.exe"
-Name: "{autodesktop}\Nipa Ops Console"; Filename: "{app}\NipaOpsConsole.exe"; Tasks: desktopicon
-
-[Run]
-Filename: "{app}\NipaOpsConsole.exe"; Description: "{cm:LaunchProgram,Nipa Ops Console}"; Flags: nowait postinstall skipifsilent
-; อัปเดตจากในโปรแกรม: /launch=1 → เปิดโปรแกรมใหม่เองหลังติดตั้ง
-Filename: "{app}\NipaOpsConsole.exe"; Flags: nowait; Check: LaunchRequested
+Source: "..\dist\payload.tar"; DestDir: "{tmp}"; Flags: dontcopy
 
 [Code]
-// ปิดแอป (และ server เบื้องหลัง) ก่อนคัดลอกไฟล์ — ใช้ทั้งติดตั้งปกติและอัปเดตจากในแอป
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+function InitializeSetup: Boolean;
 var
-  ResultCode: Integer;
+  Dir, Args, Value: String;
+  Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM NipaOpsConsole.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(500);
-  Result := '';
-end;
-
-function LaunchRequested: Boolean;
-begin
-  Result := ExpandConstant('{param:launch|0}') = '1';
-end;
-
-// ถอนการติดตั้งตอนแอปยังเปิดอยู่: .exe ถูกล็อกและลบไม่ได้ — ปิดก่อน (CloseApplications ใช้ได้เฉพาะตัวติดตั้ง)
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var
-  ResultCode: Integer;
-begin
-  if CurUninstallStep = usUninstall then
+  Result := False; // ไม่เปิด wizard ของ Inno — ส่งต่อให้ตัวติดตั้งของแอป
+  ExtractTemporaryFile('payload.tar');
+  Dir := ExpandConstant('{tmp}\app');
+  ForceDirectories(Dir);
+  if not Exec(ExpandConstant('{sys}\tar.exe'), '-xf "' + ExpandConstant('{tmp}\payload.tar') + '" -C "' + Dir + '"',
+              '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
   begin
-    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM NipaOpsConsole.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Sleep(500);
+    MsgBox('Could not unpack the installer files.', mbError, MB_OK);
+    Exit;
   end;
-end;
 
-// ข้อมูลผู้ใช้ (%APPDATA%\Nipa Ops Console) ไม่ถูกลบตอน uninstall
+  Args := '--installer';
+  if WizardSilent then Args := Args + ' --silent';
+  if ExpandConstant('{param:launch|0}') = '1' then Args := Args + ' --launch';
+  Value := ExpandConstant('{param:dir|}');
+  if Value <> '' then Args := Args + ' "--dir=' + Value + '"';
+  Value := ExpandConstant('{param:log|}');
+  if Value <> '' then Args := Args + ' "--log=' + Value + '.app.log"'; // Inno เขียน /LOG ไฟล์เดิมอยู่ — ของตัวติดตั้งแยกไฟล์
+
+  if not Exec(Dir + '\NipaOpsConsole.exe', Args, Dir, SW_SHOWNORMAL, ewWaitUntilTerminated, Code) then
+    MsgBox('Could not start the installer.', mbError, MB_OK);
+end;

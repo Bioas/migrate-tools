@@ -1,16 +1,15 @@
 {
-  "name": "zabbix-remote-installer",
+  "name": "migration-tools",
   "version": "1.0.0",
   "description": "Web UI ติดตั้ง Zabbix Agent 2 / Zabbix Proxy ผ่าน SSH",
-  "main": "server.js",
+  "main": "electron/main.js",
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "app": "node launcher.js",
-    "shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1",
+    "app": "electron .",
     "check": "node scripts/check-frontend.js",
-    "build:exe": "node build/build-exe.js",
-    "build:installer": "node build/build-installer.js"
+    "build:installer": "node build/build-installer.js",
+    "build:app": "node build/build-app.js"
   },
   "engines": {
     "node": ">=18"
@@ -21,9 +20,9 @@
     "ssh2": "^1.16.0"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "acorn": "^8.19.0",
-    "esbuild": "^0.28.2",
-    "resedit": "^3.1.1"
+    "electron": "^45.7.0"
   },
   "updateRepo": "Bioas/migrate-tools"
 }

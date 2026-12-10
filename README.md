@@ -1,4 +1,4 @@
-# Zabbix Remote Installer
+# Migration tools
 
 เว็บสำหรับติดตั้ง **Zabbix Agent 2** หรือ **Zabbix Proxy** บน VM (Ubuntu / Debian) ผ่าน SSH
 กรอกแค่ IP, user, password แล้วกด "เริ่มติดตั้ง" ระบบจะ SSH เข้าไปติดตั้งให้เอง และแสดง log แบบสด ๆ
@@ -8,32 +8,29 @@
 
 ต้องมี Node.js 18 ขึ้นไป
 
-### เปิดแบบโปรแกรม (Windows — แนะนำ)
+### ติดตั้งเป็นโปรแกรม (Windows — แนะนำ)
 
-สร้าง shortcut บน Desktop / Start menu ครั้งเดียว (`npm run shortcut`) แล้วกดจาก shortcut ได้เลย — หรือรัน `npm run app`
+ส่ง `NipaOpsConsole-Setup-<เวอร์ชัน>.exe` ไฟล์เดียวให้ทีม (ไม่ต้องมี Node.js) — ดับเบิลคลิก → หน้าการ์ดติดตั้ง (เลือกโฟลเดอร์ได้ → Install → Launch)
 
-- start server เบื้องหลัง (ไม่มีหน้าต่าง console, log อยู่ที่ `data/server.log`) — ถ้าเปิดไว้แล้วใช้ตัวเดิม
-- เปิดหน้าเว็บเป็น **หน้าต่างโปรแกรม** (Edge / Chrome โหมด app ไม่มีแถบ URL) — ไม่มีทั้งคู่จะเปิดใน browser ปกติ
-- **ปิดครบทุกหน้าต่างแล้ว server ปิดตามเอง** (หลัง 8 วินาที — reload หน้าไม่นับ) · มีงานติดตั้งค้างอยู่ server จะรอให้งานเสร็จก่อน
-- `npm start` (เช่น ใช้เป็น server ของทีม) ไม่ปิดเอง — ปิดด้วย Ctrl+C
+- ติดตั้งแบบ per-user ที่ `%LOCALAPPDATA%ProgramsNipa Ops Console` ไม่ต้องใช้สิทธิ์ admin · ทางลัด Start menu + Desktop · ถอนได้จาก Settings → Apps (หน้าการ์ดถอน มีตัวเลือกลบข้อมูลผู้ใช้)
+- ตัวโปรแกรมเป็น **Electron** — หน้าต่างของตัวเอง ไม่ใช้เบราว์เซอร์ · **เปิดได้จากโปรแกรมเท่านั้น** (เบราว์เซอร์ทั่วไปที่เข้า `127.0.0.1` ได้ 403 — ดู `lib/app-only.js`)
+- ปิดหน้าต่างแล้ว server ปิดตามเอง (รอให้งานติดตั้งที่ค้างอยู่เสร็จก่อน) · เปิดซ้ำจะเด้งหน้าต่างเดิม
+- ข้อมูล (settings, token, audit, `server.log`) อยู่ที่ `%APPDATA%Nipa Ops Console` — ติดตั้งทับ/ถอนแล้วข้อมูลยังอยู่ · `.env` (`PORT`, `HOST`, `WEB_USER` ...) วางข้าง ๆ `NipaOpsConsole.exe`
+- อัปเดตในแอป: เช็ก GitHub Releases ของ `updateRepo` ใน package.json (ดู `lib/updater.js`) → ปุ่ม "มีเวอร์ชันใหม่" → โหลด Setup แล้วติดตั้งทับให้เอง
+- Setup รับ argument แบบเงียบ: `/VERYSILENT /DIR=<โฟลเดอร์> /launch=1 /LOG=<ไฟล์>` · ตัวถอน: `NipaOpsConsole.exe --uninstall [--silent]`
+- ไฟล์ไม่ได้ sign — ครั้งแรก Windows SmartScreen อาจขึ้น "Windows protected your PC" → **More info → Run anyway** (หรือ sign ด้วย code-signing cert ขององค์กร)
 
-### แจกให้ทีมเป็นไฟล์ .exe (ไม่ต้องติดตั้ง Node.js)
+### สร้าง Setup เอง (build)
 
 ```powershell
 npm install
-npm run build:exe -- --node "D:\Migratetools\node-runtime\v26.14.0-win-x64\node.exe"   # ได้ dist\NipaOpsConsole.exe
+cd node_moduleselectron; node install.js; cd ....   # ครั้งแรกครั้งเดียว: npm บล็อก install script จึงโหลด Electron เอง
+npm run build:app          # แพ็ก Electron เป็นโฟลเดอร์ distapp
+npm run build:installer    # ห่อเป็น distNipaOpsConsole-Setup-<เวอร์ชัน>.exe (ต้องมี Inno Setup 6: winget install JRSoftware.InnoSetup)
 ```
 
-`--node` = node.exe ที่จะเป็น runtime ใน .exe (Node 25.5+ Windows x64 — ใช้ LTS ที่ยังได้ security update)
-ตัวที่ใช้ตอนนี้คือ Node v26.14.0 LTS โหลดจาก nodejs.org (ตรวจ GPG ของ `SHASUMS256.txt` + SHA-256 แล้ว — ไฟล์ตรวจอยู่ที่ `node-runtime\verify-v26.14.0`)
-
-ส่ง `NipaOpsConsole.exe` ไฟล์เดียวให้ทีม — ดับเบิลคลิกแล้วทำงานเหมือน shortcut ข้างบน (ปิดหน้าต่างแล้ว server ปิดตาม)
-ข้างในมี Node.js runtime, express, ssh2 และหน้าเว็บ/สคริปต์ติดตั้งครบ (อ่านจากในไฟล์ .exe ไม่แตกไฟล์ลงดิสก์)
-
-- ข้อมูล (settings, token, audit, `server.log`) อยู่ที่ `%APPDATA%\Nipa Ops Console` — แยกตามผู้ใช้ Windows, เปลี่ยน .exe รุ่นใหม่แล้วข้อมูลยังอยู่
-- `.env` (ถ้าต้องตั้ง `PORT`, `HOST`, `WEB_USER` ...) วางข้าง ๆ .exe
-- อัปเดต: ปิดหน้าต่างโปรแกรม แทนที่ไฟล์ .exe แล้วเปิดใหม่
-- ไฟล์ไม่ได้ sign — ครั้งแรก Windows SmartScreen อาจขึ้น "Windows protected your PC" → **More info → Run anyway** (หรือ sign ด้วย code-signing cert ขององค์กร)
+- Inno Setup เป็นแค่ตัวห่อไฟล์เดียว — หน้าตาตัวติดตั้ง/ถอนอยู่ใน `electron/installer.js` + `electron/installer/` (โหมด `--installer` / `--uninstall` ของตัวแอปเอง)
+- ตอนพัฒนา: `npm run app` เปิดเป็นหน้าต่าง Electron (อ่านโค้ด/ข้อมูลจากโฟลเดอร์โปรเจกต์) · `npm start` เปิดเฉพาะ server
 
 ### เปิดแบบ command line
 
