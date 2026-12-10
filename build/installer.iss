@@ -24,7 +24,8 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-CloseApplications=yes
+; แอปไม่มีหน้าต่างให้ Restart Manager สั่งปิด — ปิดเองใน PrepareToInstall แทน
+CloseApplications=no
 RestartApplications=no
 
 [Tasks]
@@ -43,9 +44,31 @@ Filename: "{app}\NipaOpsConsole.exe"; Description: "{cm:LaunchProgram,Nipa Ops C
 Filename: "{app}\NipaOpsConsole.exe"; Flags: nowait; Check: LaunchRequested
 
 [Code]
+// ปิดแอป (และ server เบื้องหลัง) ก่อนคัดลอกไฟล์ — ใช้ทั้งติดตั้งปกติและอัปเดตจากในแอป
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM NipaOpsConsole.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(500);
+  Result := '';
+end;
+
 function LaunchRequested: Boolean;
 begin
   Result := ExpandConstant('{param:launch|0}') = '1';
+end;
+
+// ถอนการติดตั้งตอนแอปยังเปิดอยู่: .exe ถูกล็อกและลบไม่ได้ — ปิดก่อน (CloseApplications ใช้ได้เฉพาะตัวติดตั้ง)
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM NipaOpsConsole.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(500);
+  end;
 end;
 
 // ข้อมูลผู้ใช้ (%APPDATA%\Nipa Ops Console) ไม่ถูกลบตอน uninstall
