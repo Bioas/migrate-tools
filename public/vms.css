@@ -33,6 +33,8 @@
 .vx-disk { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vx-disk b { font-weight: 500; font-size: 13.5px; }
 .vx-disk small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+/* ขนาดดิสก์โหลดตามมาทีหลังรายชื่อเครื่อง — ระหว่างรอแสดงจำนวน volume จาง ๆ */
+.vx-disk.wait { color: var(--muted); animation: blink 1.4s ease-in-out infinite; }
 .pager[hidden] { display: none; }
 .vx-spec b { font-weight: 500; font-size: 13.5px; }
 .vx-ip { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -65,6 +67,10 @@
 .vx-back:hover { color: var(--accent); }
 .vx-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
 .vx-loading { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+/* แถวบนสุด: ลิงก์กลับ + "Updating…" ตอนแสดงข้อมูลที่เคยเปิดไว้ระหว่างรอของใหม่ */
+.vx-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vx-updating { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.vx-updating .spin { width: 12px; height: 12px; border-width: 1.5px; }
 .vx-hero-main { display: grid; gap: 6px; min-width: 0; }
 .vx-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .vx-title h1 { font-size: 22px; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
@@ -231,6 +237,12 @@
 .vx-sgcard-x:hover:not(:disabled) { background: var(--fail-soft); color: var(--fail); }
 .vx-rulebox { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .vx-rulebox-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.vx-rulebox-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.vx-rulebox .callout { margin: 0; }
+.vx-share { margin: 0; font-size: 12.5px; }
+.vx-rules .vx-pick { width: 30px; padding-right: 0; }
+.vx-rules .vx-pick input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+.vx-rules tr.picked td { background: var(--fail-soft); }
 
 /* rule ของ group: ขาเข้าซ้าย / ขาออกขวา */
 .vx-rule-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
@@ -254,3 +266,9 @@
 .vx-mt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 28px; padding-top: 10px; border-top: 1px solid var(--line); }
 .vx-mt-grid .vx-kv { grid-template-columns: max-content minmax(0, 1fr); column-gap: 18px; }
 @media (max-width: 640px) { .vx-mt-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ปุ่ม Attach Security Group ระหว่างรอรายชื่อ group */
+.vx-sgcard.add .vx-attach-loading { display: none; align-items: center; gap: 8px; }
+.vx-sgcard.add.loading .vx-attach-label, .vx-sgcard.add.loading .vx-plus { display: none; }
+.vx-sgcard.add.loading .vx-attach-loading { display: inline-flex; }
+.vx-sgcard.add.loading { cursor: progress; }

@@ -4,13 +4,15 @@
  */
 import { $, $$, MENU_ICON, ask, callout, closeRowMenu, copyBtn, copyText, currentPage, h, nipa, projectHref, relTime, renderAudit, shell, toast, toggleRowMenu } from './core.js';
 import { projectLost } from './shell.js';
+import { editGroupRules } from './sg.js';
 
 const vmState = {
   pid: null, id: null,
-  list: null, limits: null, listError: null, listWarnings: [], listLoading: false,
+  list: null, limits: null, listError: null, listWarnings: [], listLoading: false, listAt: 0,
+  // volume ของทุกเครื่องโหลดแยกจากรายชื่อ (ดู loadVmVolumes) — volBy: serverId -> disks · null = ยังไม่มา
+  volBy: null, volError: null, volLoading: false, volAt: 0, volSplit: true,
   query: '', status: '', sort: 'name', dir: 1, page: 0,
   detail: null, detailError: null,
-  options: null, optionsPid: null,
   pollTimer: null, pollCount: 0,
   tab: 'overview', audit: null,
 };
@@ -82,7 +84,9 @@ function allowed(v) {
 export function vmsOpen(pid, id) {
   const changedProject = vmState.pid !== pid;
   if (changedProject) {
-    Object.assign(vmState, { pid, list: null, limits: null, listError: null, listWarnings: [], query: '', status: '', page: 0, options: null, optionsPid: null });
+    Object.assign(vmState, { pid, list: null, limits: null, listError: null, listWarnings: [], listAt: 0, volBy: null, volError: null, volAt: 0, query: '', status: '', page: 0 });
+    memo.clear();
+    sgPick.clear();
     $('#vmSearch').value = '';
   }
   stopPoll();
@@ -93,7 +97,8 @@ export function vmsOpen(pid, id) {
   $('#vxDetail').hidden = !id;
   if (changedId) window.scrollTo(0, 0);
   if (id) {
-    if (changedId || changedProject) { vmState.detail = null; vmState.detailError = null; vmState.tab = 'overview'; vmState.audit = null; }
+    // มีข้อมูลของเครื่องนี้อยู่แล้ว (เคยเปิด / แถวในรายการ) — แสดงก่อนเลย ไม่ต้องรอ server (ดู firstPaint)
+    if (changedId || changedProject) { Object.assign(vmState, { detail: firstPaint(pid, id), detailError: null, tab: 'overview', audit: null }); sgPick.clear(); }
     loadVmDetail();
   } else {
     loadVmList();
@@ -101,37 +106,92 @@ export function vmsOpen(pid, id) {
 }
 
 function stopPoll() { clearTimeout(vmState.pollTimer); vmState.pollTimer = null; }
-function schedulePoll(fn, ms) {
+function schedulePoll(fn, ms, opts = {}) {
   stopPoll();
   if (vmState.pollCount > 120) return; // ไม่เกิน ~6-10 นาที
   vmState.pollCount++;
-  vmState.pollTimer = setTimeout(() => { if (currentPage() === 'vms') fn({ quiet: true }); }, ms);
+  vmState.pollTimer = setTimeout(() => { if (currentPage() === 'vms') fn({ quiet: true, ...opts }); }, ms);
 }
 
 // ------------------------------------------------------------ รายการเครื่อง
+// รายชื่อเครื่อง (Nova + Neutron) กับ volume (Cinder — ตอบช้ากว่ามาก) ขอแยกกัน 2 คำขอพร้อมกัน:
+// รายชื่อมาก่อนก็แสดงเลย ขนาดดิสก์เติมตามมา
+const VOLUMES_EVERY_MS = 60 * 1000; // server เก็บ volume ไว้เท่านี้ — poll ถี่กว่านี้ก็ได้ของเดิม
+const listUrl = (pid, quiet) => `/${encodeURIComponent(pid)}/vms?volumes=0${quiet ? '' : '&refresh=1'}`;
+// server รุ่นก่อน (ยังไม่ได้เปิดโปรแกรมใหม่) ไม่รู้จัก volumes=0 ส่ง disks มากับรายชื่ออยู่แล้ว — ใช้ค่านั้น
+const withDisks = (vms) => (vmState.volBy ? vms.map((v) => ({ ...v, disks: vmState.volBy[v.id] || [] })) : vms);
+function applyVmList(d) {
+  Object.assign(vmState, { list: withDisks(d.vms), limits: d.limits, listError: null, listWarnings: d.warnings || [], listAt: Date.now() });
+}
+// ปุ่มโหลดใหม่หมุนจนกว่าคำขอของหน้ารายการจะเสร็จทุกตัว
+let listInFlight = 0;
+function spinList(n) {
+  listInFlight = Math.max(0, listInFlight + n);
+  $('#vmRefresh').classList.toggle('spinning', listInFlight > 0);
+}
+
 async function loadVmList({ quiet = false } = {}) {
   const pid = vmState.pid;
   if (!pid) return;
   if (!quiet) { vmState.listLoading = true; vmState.pollCount = 0; }
-  $('#vmRefresh').classList.add('spinning');
+  // เปิดหน้า / กดโหลดใหม่ ดึง volume ใหม่ — poll เอง (quiet) ใช้ของที่มีอยู่ จนกว่าจะเก่าเกิน VOLUMES_EVERY_MS
+  if (vmState.volSplit && (!quiet || (!vmState.volLoading && Date.now() - vmState.volAt > VOLUMES_EVERY_MS))) loadVmVolumes(pid, !quiet);
+  spinList(1);
   if (!quiet) renderVmsTable();
   try {
-    // poll เอง (quiet) ใช้ volume ที่ server cache ไว้ — เปิดหน้า / กดโหลดใหม่ ดึง volume ใหม่
-    const d = await nipa('GET', `/${encodeURIComponent(pid)}/vms${quiet ? '' : '?refresh=1'}`);
+    const d = await nipa('GET', listUrl(pid, quiet));
     if (pid !== vmState.pid) return;
-    Object.assign(vmState, { list: d.vms, limits: d.limits, listError: null, listWarnings: d.warnings || [] });
+    applyVmList(d);
   } catch (e) {
     if (pid !== vmState.pid) return;
     if (e.status === 401) { projectLost(pid, e.message); return; }
     vmState.listError = e.message;
   } finally {
+    spinList(-1);
     if (pid === vmState.pid) {
       vmState.listLoading = false;
-      $('#vmRefresh').classList.remove('spinning');
       renderVmsTable();
       // มีเครื่องกำลังเปลี่ยนสถานะ — อัปเดตเองเรื่อย ๆ
       if (!vmState.id && vmState.list && vmState.list.some(isBusy)) schedulePoll(loadVmList, 6000);
     }
+  }
+}
+
+let volSeq = 0;
+async function loadVmVolumes(pid, fresh) {
+  const seq = ++volSeq;
+  vmState.volLoading = true;
+  spinList(1);
+  let by = null;
+  let error = null;
+  try {
+    by = (await nipa('GET', `/${encodeURIComponent(pid)}/vms/volumes${fresh ? '?refresh=1' : ''}`)).byServer || {};
+  } catch (e) {
+    // server รุ่นก่อนไม่มี endpoint นี้ ตอบ 404 — รุ่นนั้นส่ง volume มากับรายชื่อเครื่องอยู่แล้ว ไม่ต้องถามอีก
+    if (e.status === 404 || e.status === 400) vmState.volSplit = false;
+    else if (e.status !== 401) error = e.message; // 401 = project หลุด — คำขอรายชื่อเครื่องแจ้งเอง
+  } finally {
+    spinList(-1);
+  }
+  if (seq !== volSeq) return; // มีคำขอที่ใหม่กว่า — ให้ตัวนั้นสรุปผล
+  vmState.volLoading = false;
+  if (pid !== vmState.pid) return;
+  const noteChanged = vmState.volError !== error;
+  Object.assign(vmState, { volError: error, volAt: Date.now(), ...(by ? { volBy: by } : {}) });
+  if (!vmState.list) return; // รายชื่อเครื่องยังไม่มา — applyVmList เติมขนาดดิสก์ให้ตอนมาถึง
+  if (by) vmState.list = withDisks(vmState.list);
+  if (!vmState.id) paintDisks(noteChanged);
+}
+
+// volume มาถึงทีหลัง — เติมเฉพาะช่อง Volumes ของแถวที่แสดงอยู่ ไม่วาดตารางใหม่ (เมนู ⋯ ที่เปิดอยู่ไม่ถูกปิด)
+// เว้นแต่ลำดับ / ตัวกรอง / แถบแจ้งเตือนขึ้นกับ volume ด้วย
+function paintDisks(full) {
+  if (full || vmState.sort === 'disk' || vmState.query) { renderVmsTable(); return; }
+  const by = new Map(vmState.list.map((v) => [v.id, v]));
+  for (const row of $$('#vmBody tr[data-id]')) {
+    const v = by.get(row.dataset.id);
+    const cell = $('.vx-disk', row);
+    if (v && cell) cell.replaceWith(diskCell(v));
   }
 }
 
@@ -173,10 +233,11 @@ function renderVmsTable() {
   closeRowMenu();
   renderQuota();
 
-  note.hidden = !vmState.listError && !vmState.listWarnings.length;
+  const warnings = [...vmState.listWarnings, ...(vmState.volError ? [`volume: ${vmState.volError}`] : [])];
+  note.hidden = !vmState.listError && !warnings.length;
   note.className = `mem-note ${vmState.listError ? 'fail' : ''}`.trim();
   if (vmState.listError) note.textContent = `โหลดรายชื่อเครื่องไม่ได้: ${vmState.listError}`;
-  else if (vmState.listWarnings.length) note.textContent = `โหลดข้อมูลบางส่วนไม่ได้: ${vmState.listWarnings.join(' · ')}`;
+  else if (warnings.length) note.textContent = `โหลดข้อมูลบางส่วนไม่ได้: ${warnings.join(' · ')}`;
 
   // ตัวกรองสถานะ + จำนวน
   const sel = $('#vmStatus');
@@ -238,7 +299,11 @@ function renderVmPager(total, pages, start, count) {
 
 // ช่อง Volumes: ขนาดรวม + จำนวน / ประเภท (ชี้เพื่อดูทีละ volume)
 function diskCell(v) {
-  if (!v.disks) return h('td', { class: 'vx-disk' }, v.volumes ? `${v.volumes} volume` : h('span', { class: 'muted' }, '—'));
+  if (!v.disks) {
+    // ยังรอ volume (โหลดแยกจากรายชื่อเครื่อง) หรือโหลดไม่ได้ — แสดงจำนวนจาก Nova ไปก่อน
+    const wait = vmState.volLoading;
+    return h('td', { class: `vx-disk${wait ? ' wait' : ''}`, title: wait ? 'กำลังโหลดขนาดดิสก์...' : null }, v.volumes ? `${v.volumes} volume` : h('span', { class: 'muted' }, '—'));
+  }
   if (!v.disks.length) return h('td', { class: 'vx-disk' }, h('span', { class: 'muted' }, v.flavor && v.flavor.disk ? `ดิสก์ในเครื่อง ${v.flavor.disk} GB` : '—'));
   const types = [...new Set(v.disks.map((x) => x.type).filter(Boolean))];
   const title = v.disks.map((x) => `${x.name || x.id.slice(0, 8)} · ${x.size} GB${x.type ? ` · ${x.type}` : ''}${x.bootable ? ' · boot' : ''}${x.device ? ` · ${x.device}` : ''}`).join('\n');
@@ -265,7 +330,7 @@ function vmRow(v) {
     { icon: MENU_ICON.remove, label: 'ลบเครื่อง', danger: true, disabled: a.delete, run: () => vmDelete(v) },
   ];
   const go = (e) => { if (!e.target.closest('button, a')) location.hash = vmUrl(vmState.pid, v.id); };
-  return h('tr', { class: 'vx-row', onclick: go },
+  return h('tr', { class: 'vx-row', 'data-id': v.id, onclick: go },
     h('td', { class: 'vx-name' },
       h('a', { href: vmUrl(vmState.pid, v.id) }, v.name),
       v.locked ? h('span', { class: 'vx-lock', title: 'ล็อกอยู่', html: VM_ICON.lock }) : null,
@@ -287,31 +352,80 @@ function vmRow(v) {
 }
 
 // ------------------------------------------------------------ รายละเอียดเครื่อง
-async function loadVmDetail({ quiet = false } = {}) {
+// รายละเอียดที่เคยเปิด — เปิดเครื่องเดิมอีกครั้งแสดงของเดิมทันที แล้วโหลดใหม่ตามหลัง (ระหว่างนั้นขึ้น Updating…)
+const DETAIL_KEEP = 30;
+const DETAIL_KEEP_MS = 10 * 60 * 1000;
+const detailKept = new Map(); // `${pid}:${id}` -> { at, d }
+function keepDetail(pid, id, d) {
+  const key = `${pid}:${id}`;
+  detailKept.delete(key);
+  detailKept.set(key, { at: Date.now(), d });
+  if (detailKept.size > DETAIL_KEEP) detailKept.delete(detailKept.keys().next().value);
+}
+// สิ่งที่แสดงได้ทันทีตอนเปิดหน้าเครื่อง ก่อนคำตอบจาก server มา
+//   stale   = ของที่เคยเปิดไว้ (ครบทุกแท็บ แต่อาจเก่า)
+//   partial = โครงจากแถวในรายการ (ชื่อ / สถานะ / spec / IP) — เนื้อหาในแท็บรอโหลด
+//   null    = ไม่มีอะไรเลย (เปิดจากลิงก์ตรง) → Loading instance...
+function firstPaint(pid, id) {
+  const row = (vmState.list || []).find((x) => x.id === id);
+  const kept = detailKept.get(`${pid}:${id}`);
+  if (kept && Date.now() - kept.at < DETAIL_KEEP_MS) {
+    // แถวในรายการใหม่กว่า (เช่น เพิ่งสั่งปิดเครื่องจากหน้ารายการ) — ใช้ชื่อ / สถานะจากแถวนั้น
+    const live = row && vmState.listAt > kept.at
+      ? { name: row.name, description: row.description, status: row.status, vmState: row.vmState, taskState: row.taskState, powerState: row.powerState, locked: row.locked, flavor: row.flavor, updated: row.updated }
+      : null;
+    return { ...kept.d, vm: { ...kept.d.vm, ...live }, stale: true };
+  }
+  return row ? { partial: true, vm: { ...row, metadata: {}, tags: [] }, ports: [], groups: [], volumes: null, actions: null, warnings: [] } : null;
+}
+const isComplete = (d) => Boolean(d && !d.partial && !d.stale);
+
+// light = เฉพาะตัวเครื่อง (สถานะ / task / metadata) server เรียก Nova ครั้งเดียว — ใช้ตอน poll ระหว่างเครื่องกำลังเปลี่ยนสถานะ
+// port / volume / rule ไม่ได้เปลี่ยนทุก 3 วินาที: โหลดเต็มอีกครั้งเมื่อเปลี่ยนสถานะเสร็จ
+let detailSeq = 0;
+let detailFullSeq = 0; // คำขอแบบเต็มล่าสุดที่แสดงแล้ว — คำตอบของคำขอที่เก่ากว่ามาถึงทีหลังไม่เอามาทับ
+async function loadVmDetail({ quiet = false, light = false } = {}) {
   const { pid, id } = vmState;
   if (!pid || !id) return;
-  if (!quiet) { vmState.pollCount = 0; renderVmDetail(); }
+  // ประวัติจาก console นี้ไม่ขึ้นกับรายละเอียดเครื่อง — โหลดไปพร้อมกัน
+  if (!quiet) { vmState.pollCount = 0; renderVmDetail(); loadVmAudit(); }
+  const before = isComplete(vmState.detail) ? vmState.detail.vm : null;
+  const useLight = light && Boolean(before);
+  const seq = ++detailSeq;
+  let gotLight = false;
   try {
-    const d = await nipa('GET', `/${encodeURIComponent(pid)}/vms/${encodeURIComponent(id)}`);
+    const d = await nipa('GET', `/${encodeURIComponent(pid)}/vms/${encodeURIComponent(id)}${useLight ? '?light=1' : ''}`);
     if (pid !== vmState.pid || id !== vmState.id) return;
-    vmState.detail = d;
+    if (!d.light) {
+      // (server รุ่นก่อนไม่รู้จัก light=1 ตอบแบบเต็มเสมอ — ใช้ได้เหมือนกัน)
+      if (seq < detailFullSeq) return;
+      detailFullSeq = seq;
+      vmState.detail = d;
+    } else {
+      if (seq < detailFullSeq || !isComplete(vmState.detail)) return;
+      gotLight = true;
+      vmState.detail = { ...vmState.detail, vm: d.vm, loadedAt: d.loadedAt };
+    }
+    keepDetail(pid, id, vmState.detail);
     vmState.detailError = null;
   } catch (e) {
     if (pid !== vmState.pid || id !== vmState.id) return;
     if (e.status === 401) { projectLost(pid, e.message); return; }
+    if (e.status === 404) detailKept.delete(`${pid}:${id}`);
     vmState.detailError = e.status === 404 ? 'Instance not found (it may have been deleted)' : e.message;
   }
   renderVmDetail();
-  if (vmState.detail && isBusy(vmState.detail.vm)) schedulePoll(loadVmDetail, 3000);
-  if (!quiet || vmState.tab === 'history') loadVmAudit(); // poll ไม่ต้องโหลดประวัติซ้ำ ถ้าไม่ได้เปิดแท็บนั้น
-}
-
-async function loadVmOptions() {
-  if (vmState.options && vmState.optionsPid === vmState.pid) return vmState.options;
-  const pid = vmState.pid;
-  const o = await nipa('GET', `/${encodeURIComponent(pid)}/vms/options`);
-  Object.assign(vmState, { options: o, optionsPid: pid });
-  return o;
+  const now = isComplete(vmState.detail) ? vmState.detail.vm : null;
+  if (now && isBusy(now)) {
+    // ทุกรอบที่ 5 โหลดเต็ม — เครื่องที่สร้าง / resize นาน ๆ จะเห็น port / volume ที่เพิ่งมา
+    schedulePoll(loadVmDetail, 3000, { light: vmState.pollCount % 5 !== 4 });
+  } else if (gotLight && before && (isBusy(before) || before.status !== now.status)) {
+    loadVmDetail({ quiet: true }); // เปลี่ยนสถานะเสร็จแล้ว — IP / volume / ประวัติอาจเปลี่ยนตาม
+    return;
+  }
+  if (quiet && !gotLight && vmState.tab === 'history') loadVmAudit(); // poll ไม่ต้องโหลดประวัติซ้ำ ถ้าไม่ได้เปิดแท็บนั้น
+  // หน้าต่าง Resize ใช้รายการ flavor (Nova ตอบช้า) — โหลดรอไว้ตั้งแต่เปิดหน้า
+  if (!quiet && now && !allowed(now).resize) loadFlavors().catch(() => { /* กด Resize แล้วค่อยแจ้ง error */ });
 }
 
 async function loadVmAudit() {
@@ -376,14 +490,16 @@ function renderVmDetail() {
   const d = vmState.detail;
   if (!d) { box.replaceChildren(back, h('section', { class: 'card-plain vx-loading' }, h('span', { class: 'spin' }), ' Loading instance...')); return; }
   const v = d.vm;
+  // partial = มีแค่ข้อมูลจากแถวในรายการ (ดู firstPaint) — ส่วนหัวแสดงได้เลย เนื้อหาในแท็บรอรายละเอียด
+  const partial = Boolean(d.partial);
   const a = allowed(v);
   const p = shell.projects.find((x) => x.id === vmState.pid);
-  document.title = `${v.name} · VM${p ? ` · ${p.name}` : ''} · Nipa Ops Console`;
+  document.title = `${v.name} · VM${p ? ` · ${p.name}` : ''} · Migration tools`;
 
   // ข้อมูลที่ใช้หลายแท็บ
-  const privIps = d.ports.flatMap((pt) => pt.ips);
-  const pubIps = d.ports.flatMap((pt) => pt.floating.map((f) => f.ip));
-  const vols = d.volumes || [];
+  const privIps = partial ? v.privateIps || [] : d.ports.flatMap((pt) => pt.ips);
+  const pubIps = partial ? v.publicIps || [] : d.ports.flatMap((pt) => pt.floating.map((f) => f.ip));
+  const vols = (partial ? v.disks : d.volumes) || [];
   const diskGb = vols.reduce((n, x) => n + (x.size || 0), 0) || (v.flavor && v.flavor.disk) || 0;
   const groupList = d.groups || [];
   const allRules = groupList.flatMap((g) => (g.rules || []).map((r) => ({ ...r, group: g.name })));
@@ -428,7 +544,9 @@ function renderVmDetail() {
     h('div', { class: 'vx-facts' },
       fact('Status', vmStatusPill(v), v.status === 'ACTIVE' && since(v.launchedAt) ? `Up ${since(v.launchedAt)}` : v.vmState ? `vm: ${v.vmState}` : null),
       fact('Spec', v.flavor ? `${v.flavor.vcpus ?? '?'} vCPU · ${gb(v.flavor.ram)}` : '—', v.flavor ? v.flavor.name : null),
-      fact('Disk', diskGb ? `${diskGb.toLocaleString()} GB` : '—', vols.length ? `${vols.length} volume${vols.length > 1 ? 's' : ''} · ${[...new Set(vols.map((x) => x.type).filter(Boolean))].join(', ') || '—'}` : 'No volume'),
+      partial && !v.disks
+        ? fact('Disk', v.volumes ? `${v.volumes} volume${v.volumes > 1 ? 's' : ''}` : '—', null)
+        : fact('Disk', diskGb ? `${diskGb.toLocaleString()} GB` : '—', vols.length ? `${vols.length} volume${vols.length > 1 ? 's' : ''} · ${[...new Set(vols.map((x) => x.type).filter(Boolean))].join(', ') || '—'}` : 'No volume'),
       fact('Private IP', privIps.length ? copyable(privIps[0]) : '—', privIps.length > 1 ? `+${privIps.length - 1} IP · ${d.ports[0] ? d.ports[0].network : ''}` : d.ports[0] ? d.ports[0].network : null),
       fact('Public IP', pubIps.length ? copyable(pubIps[0]) : h('span', { class: 'muted' }, 'None'), pubIps.length > 1 ? `+${pubIps.length - 1} IP` : exposed.length ? `${exposed.length} rule${exposed.length > 1 ? 's' : ''} open to internet` : null),
       fact('OS / Image', v.os || '—', v.image || null)));
@@ -447,7 +565,7 @@ function renderVmDetail() {
   ].filter(Boolean);
 
   // ---------- แท็บ
-  const counts = {
+  const counts = partial ? {} : {
     network: d.ports.length, disks: vols.length, meta: userMetaN,
     history: (d.actions || []).length,
   };
@@ -459,7 +577,7 @@ function renderVmDetail() {
     counts[k] != null ? h('span', { class: 'vx-tab-n' }, counts[k]) : null,
     k === 'network' && riskCount ? h('span', { class: 'vx-tab-warn', title: `${riskCount} risky rule${riskCount > 1 ? 's' : ''} open to any IP` }, '!') : null)));
 
-  const panel = {
+  const panel = partial ? h('section', { class: 'card-plain vx-loading' }, h('span', { class: 'spin' }), ' Loading details...') : {
     overview: () => overviewTab(d, v, a, { pubIps, exposed, vols, diskGb }),
     network: () => networkTab(d, v, a),
     disks: () => disksTab(vols, v),
@@ -467,7 +585,9 @@ function renderVmDetail() {
     history: () => historyTab(d, v),
   }[vmState.tab]();
 
-  box.replaceChildren(back, head, ...banners, tabs, h('div', { class: 'vx-panel', role: 'tabpanel' }, panel));
+  // stale = กำลังแสดงของที่เคยเปิดไว้ ระหว่างรอคำตอบใหม่
+  const top = h('div', { class: 'vx-topline' }, back, d.stale ? h('span', { class: 'vx-updating', role: 'status' }, h('span', { class: 'spin' }), 'Updating…') : null);
+  box.replaceChildren(top, head, ...banners, tabs, h('div', { class: 'vx-panel', role: 'tabpanel' }, panel));
   if (vmState.tab === 'history') renderVmAuditList();
 }
 
@@ -549,10 +669,15 @@ function overviewTab(d, v, a, { pubIps, exposed, vols, diskGb }) {
 
 // ---------- แท็บ: เครือข่าย & Security groups (รวมกัน — security group ผูกกับ port จึงจัดการราย port)
 // ตาราง rule ของ group (ใช้ในการ์ดที่กางออก) — rule เสี่ยงเป็นแถวสีส้ม + ⚠ (ชี้เพื่อดูคำเตือน)
-function ruleTableEl(rules, inbound) {
+// pick = { groupId, disabled } → มีช่องติ๊กเลือก rule ที่จะลบ
+function ruleTableEl(rules, inbound, pick = null) {
   return h('table', { class: 'vx-mini vx-rules' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Protocol / Port'), h('th', {}, inbound ? 'Source' : 'Destination'))),
-    h('tbody', {}, rules.map((r) => h('tr', { class: r.warnings.length ? 'risk' : '', title: r.warnings.join('\n') || null },
+    h('thead', {}, h('tr', {}, pick ? h('th', { class: 'vx-pick' }) : null, h('th', {}, 'Protocol / Port'), h('th', {}, inbound ? 'Source' : 'Destination'))),
+    h('tbody', {}, rules.map((r) => h('tr', { class: `${r.warnings.length ? 'risk' : ''}${sgPick.has(r.id) ? ' picked' : ''}`.trim(), title: r.warnings.join('\n') || null },
+      pick ? h('td', { class: 'vx-pick' }, h('input', {
+        type: 'checkbox', 'aria-label': 'Select this rule to remove', checked: sgPick.has(r.id) || null, disabled: pick.disabled ? true : null,
+        onchange: (e) => { if (e.target.checked) sgPick.set(r.id, pick.groupId); else sgPick.delete(r.id); renderVmDetail(); },
+      })) : null,
       h('td', { class: 'mono' }, portText(r), r.warnings.length ? h('span', { class: 'vx-risk-ic', 'aria-label': r.warnings.join(' ') }, ' ⚠') : null),
       h('td', {}, r.remoteGroupId ? h('span', {}, 'group ', h('b', {}, r.remoteGroupName)) : vxAnyRemote(r) ? h('span', { class: 'vx-any' }, `Any IP (${r.ethertype})`) : h('span', { class: 'mono' }, r.remote))))));
 }
@@ -563,6 +688,95 @@ const copyShort = (id, label, text = short(id)) => h('span', { class: 'vx-copyab
 // สถานะ "กาง" ของแต่ละ port / การ์ด group — เก็บไว้ข้ามการ render (poll)
 const netUi = { open: new Set(), rules: new Set(), forId: null };
 
+// ---------- แก้ rule ของ security group จากหน้านี้ (หน้าต่างเดียวกับหน้า Security Groups — ตรวจ plan ก่อนยืนยัน)
+const sgPick = new Map(); // ruleId -> groupId ที่ติ๊กไว้จะลบ
+let shareLoading = false;
+
+/** เครื่องอื่นใน project ที่ใช้ group นี้ด้วย · null = กำลังโหลดรายชื่อเครื่อง */
+function vmsUsingGroup(groupId, selfId) {
+  const list = vmState.list;
+  if (!list) {
+    if (!shareLoading && vmState.pid) {
+      shareLoading = true;
+      const pid = vmState.pid;
+      // ใช้แค่ว่าเครื่องไหนผูก group ไหน — ไม่ต้องรอ volume · เก็บเป็นรายชื่อเครื่องไปเลย กลับหน้า All instances จะขึ้นทันที
+      nipa('GET', listUrl(pid, true))
+        .then((d) => { if (pid === vmState.pid && !vmState.list) { applyVmList(d); if (vmState.id) renderVmDetail(); } }, () => { /* ไม่รู้ก็แสดงคำเตือนแบบทั่วไป */ })
+        .finally(() => { shareLoading = false; });
+    }
+    return null;
+  }
+  return list.filter((x) => x.id !== selfId && (x.securityGroups || []).some((g) => g.id === groupId));
+}
+
+function vmEditRules(mode, ids, g, others) {
+  const hint = { [g.id]: { name: g.name, servers: others ? others.length + 1 : 0 } };
+  editGroupRules(vmState.pid, mode, ids, (applied) => {
+    if (!applied) return;
+    sgPick.clear();
+    loadVmDetail({ quiet: true });
+  }, hint);
+}
+
+// ข้อมูลประกอบของหน้าต่างแก้ไข (ชื่อ security group / flavor / floating IP ว่าง) — ใช้ซ้ำได้ช่วงสั้น ๆ เก็บต่อ project
+// คำขอที่ยังไม่เสร็จใช้ร่วมกัน: โหลดรอไว้ล่วงหน้าแล้วกดปุ่มตามทีหลัง ไม่ยิงซ้ำ
+const memo = new Map(); // key -> { pid, at, value, promise }
+function remember(key, ttl, load) {
+  const pid = vmState.pid;
+  const e = memo.get(key);
+  if (e && e.pid === pid) {
+    if (e.promise) return e.promise;
+    if (Date.now() - e.at < ttl) return Promise.resolve(e.value);
+  }
+  const n = { pid, at: 0, value: null, promise: null };
+  n.promise = load(pid).then(
+    (value) => { if (memo.get(key) === n) Object.assign(n, { at: Date.now(), value, promise: null }); return value; },
+    (err) => { if (memo.get(key) === n) memo.delete(key); throw err; });
+  memo.set(key, n);
+  return n.promise;
+}
+const forget = (key) => memo.delete(key);
+const optionsUrl = (pid, only) => `/${encodeURIComponent(pid)}/vms/options${only ? `?only=${only}` : ''}`;
+
+// ชื่อ security group ทั้ง project (หน้าต่าง Attach) — endpoint เบา เรียก Neutron ครั้งเดียว · เก็บไว้ 2 นาที
+const loadSgNames = () => remember('sg', 2 * 60 * 1000, (pid) => nipa('GET', `/${encodeURIComponent(pid)}/vms/security-groups`).then((d) => d.securityGroups, (e) => {
+  // server รุ่นก่อน (ยังไม่ได้เปิดโปรแกรมใหม่) ไม่มี endpoint นี้ — ใช้ตัวเลือกชุดใหญ่แทน (ช้ากว่าแต่ได้ข้อมูลเดียวกัน)
+  if (e.status === 400 || e.status === 404) return nipa('GET', optionsUrl(pid)).then((o) => o.securityGroups);
+  throw e;
+}));
+// flavor ที่ resize ไปได้ (หน้าต่าง Resize) — เปลี่ยนน้อยมาก เก็บไว้ 5 นาที
+const loadFlavors = () => remember('flavors', 5 * 60 * 1000, (pid) => nipa('GET', optionsUrl(pid, 'flavors')).then((o) => o.flavors || []));
+// floating IP ว่าง + pool ที่ขอ IP ใหม่ได้ (หน้าต่าง Attach Public IP) — เปลี่ยนบ่อย เก็บแค่ 20 วินาที (server ตรวจซ้ำตอนผูกอยู่แล้ว)
+const loadFipOptions = () => remember('fip', 20 * 1000, (pid) => nipa('GET', optionsUrl(pid, 'fip'))
+  .then((o) => ({ freeFloatingIps: o.freeFloatingIps || [], externalNetworks: o.externalNetworks || [] })));
+// เมาส์ชี้ / โฟกัสที่ปุ่ม Attach Public IP = น่าจะกด — โหลดรอไว้ หน้าต่างจะเปิดได้ทันที
+const warmFip = () => { loadFipOptions().catch(() => { /* กดปุ่มแล้วค่อยแจ้ง error */ }); };
+
+// ข้อมูลที่หน้าต่างต้องมีก่อนเปิด — ปกติมีอยู่แล้วจากการโหลดล่วงหน้า · ยังไม่มาใน 150ms แจ้งว่ากำลังโหลด (ไม่ให้ดูเหมือนปุ่มไม่ทำงาน)
+// กดซ้ำระหว่างรอไม่เปิดหน้าต่างซ้อน · คืน null = โหลดไม่ได้ (แจ้งแล้ว) หรือกำลังรออยู่
+let dialogWait = false;
+async function dialogData(label, load) {
+  if (dialogWait) return null;
+  dialogWait = true;
+  const timer = setTimeout(() => toast(`Loading ${label}...`), 150);
+  try {
+    return await load();
+  } catch (e) {
+    toast(`Could not load ${label}: ${e.message}`);
+    return null;
+  } finally {
+    clearTimeout(timer);
+    dialogWait = false;
+  }
+}
+
+function sharedNote(others) {
+  if (others === null) return h('p', { class: 'vx-share muted' }, 'Checking which other instances use this group…');
+  if (!others.length) return h('p', { class: 'vx-share muted' }, 'Only this instance uses this group — rule changes affect this instance only.');
+  const names = others.slice(0, 5).map((o) => o.name).join(', ') + (others.length > 5 ? ` +${others.length - 5} more` : '');
+  return callout('warn', `Shared group — also attached to ${others.length} other instance${others.length > 1 ? 's' : ''} (${names}). Adding or removing a rule here changes it for all of them.`);
+}
+
 function networkTab(d, v, a) {
   if (!d.ports.length) return card('Instance Port(s)', null, h('p', { class: 'muted' }, 'No port found for this instance'));
   if (netUi.forId !== v.id) {
@@ -571,6 +785,7 @@ function networkTab(d, v, a) {
   }
   const groupsById = new Map((d.groups || []).map((g) => [g.id, g]));
   const rerender = () => renderVmDetail();
+  loadSgNames().catch(() => { /* กดปุ่ม Attach แล้วค่อยแจ้ง error */ });
   const stack = (items, fn) => (items.length ? h('span', { class: 'vx-stackcell' }, items.map(fn)) : h('span', { class: 'muted' }, '—'));
 
   const rows = d.ports.flatMap((pt) => {
@@ -593,17 +808,19 @@ function networkTab(d, v, a) {
 
     // ---- รายละเอียด port ที่กางออก
     const subnets = pt.fixed.filter((fx) => fx.subnet).map((fx) => `${fx.ip} · ${fx.subnet.cidr}${fx.subnet.gateway ? ` (gw ${fx.subnet.gateway})` : ''}`);
+    const attachIp = btn(pt.floating.length ? '+ Attach another Public IP' : '+ Attach Public IP', () => vmFipAttach(v, pt), { disabled: a.edit });
+    for (const ev of ['pointerenter', 'focus']) attachIp.addEventListener(ev, warmFip);
     const fipActions = [
       ...pt.floating.map((f) => btn(`Detach Public IP ${f.ip}`, () => vmFipDetach(v, f), { disabled: a.edit })),
-      btn(pt.floating.length ? '+ Attach another Public IP' : '+ Attach Public IP', () => vmFipAttach(v, pt), { disabled: a.edit }),
+      attachIp,
     ];
     const groups = pt.securityGroups.map((g) => groupsById.get(g.id) || { ...g, rules: null });
     const cards = h('div', { class: 'vx-sgcards' },
       h('button', {
-        type: 'button', class: 'vx-sgcard add', disabled: a.edit || !pt.portSecurity ? true : null,
+        type: 'button', class: `vx-sgcard add${sgAttachPending ? ' loading' : ''}`, disabled: a.edit || !pt.portSecurity || sgAttachPending ? true : null,
         title: !pt.portSecurity ? 'Port security is disabled on this port — security groups cannot be attached' : a.edit || null,
         onclick: () => vmSgAdd(v, pt),
-      }, h('span', { class: 'vx-plus' }, '+'), 'Attach Security Group'),
+      }, h('span', { class: 'vx-plus' }, '+'), h('span', { class: 'vx-attach-label' }, 'Attach Security Group'), h('span', { class: 'vx-attach-loading' }, h('span', { class: 'spin' }), 'Loading groups…')),
       groups.map((g) => {
         const key = `${pt.id}:${g.id}`;
         const shown = netUi.rules.has(key);
@@ -627,16 +844,28 @@ function networkTab(d, v, a) {
       if (!g.rules) return h('div', { class: 'vx-rulebox' }, h('b', {}, g.name), h('p', { class: 'muted vx-note' }, 'Rules unavailable'));
       const inbound = g.rules.filter((r) => r.direction === 'ingress');
       const outbound = g.rules.filter((r) => r.direction === 'egress');
+      const proj = shell.projects.find((x) => x.id === vmState.pid);
+      const readOnly = proj && !proj.canWrite ? 'Read-only access to this project' : null;
+      const pick = { groupId: g.id, disabled: readOnly };
+      const picked = g.rules.filter((r) => sgPick.get(r.id) === g.id);
+      const others = vmsUsingGroup(g.id, v.id);
       return h('div', { class: 'vx-rulebox' },
-        h('div', { class: 'vx-rulebox-head' }, h('b', {}, g.name), h('a', { class: 'text-btn', href: projectHref(vmState.pid, 'sg') }, 'Edit rules in Security Groups →')),
+        h('div', { class: 'vx-rulebox-head' },
+          h('b', {}, g.name),
+          h('div', { class: 'vx-rulebox-actions' },
+            picked.length ? btn(`Remove ${picked.length} selected`, () => vmEditRules('remove-ids', picked.map((r) => r.id), g, others), { kind: 'danger', disabled: readOnly }) : null,
+            btn('+ Add rule', () => vmEditRules('add', [g.id], g, others), { disabled: readOnly }),
+            h('a', { class: 'text-btn', href: projectHref(vmState.pid, 'sg') }, 'Open in Security Groups →'))),
+        sharedNote(others),
         // แบ่งครึ่ง: ขาเข้าซ้าย / ขาออกขวา
         h('div', { class: 'vx-rule-cols' },
           h('div', { class: 'vx-rule-col' },
             h('div', { class: 'vx-subhead' }, `Inbound (${inbound.length})`),
-            inbound.length ? ruleTableEl(inbound, true) : h('p', { class: 'muted vx-note' }, 'No inbound rules')),
+            inbound.length ? ruleTableEl(inbound, true, pick) : h('p', { class: 'muted vx-note' }, 'No inbound rules')),
           h('div', { class: 'vx-rule-col' },
             h('div', { class: 'vx-subhead' }, `Outbound (${outbound.length})`),
-            outbound.length ? ruleTableEl(outbound, false) : h('p', { class: 'muted vx-note' }, 'No outbound rules — all egress is blocked'))));
+            outbound.length ? ruleTableEl(outbound, false, pick) : h('p', { class: 'muted vx-note' }, 'No outbound rules — all egress is blocked'))),
+        readOnly ? null : h('p', { class: 'vx-share muted' }, 'Tick rules to remove them · every change is reviewed (plan) before it is applied'));
     });
 
     const detail = h('tr', { class: 'vx-port-detail' }, h('td', { colspan: 9 },
@@ -758,10 +987,10 @@ async function vmAction(v, op, extra = {}, { confirm = true } = {}) {
   }
 }
 
-// โหลดข้อมูลใหม่ (Nova เปลี่ยนสถานะช้ากว่าการตอบรับคำสั่งเล็กน้อย)
+// โหลดข้อมูลใหม่ (Nova เปลี่ยนสถานะช้ากว่าการตอบรับคำสั่งเล็กน้อย — ตรวจซ้ำอีกรอบ: หน้าเครื่องดูแค่สถานะ ถ้าเปลี่ยนค่อยโหลดเต็ม)
 function afterChange() {
   vmState.pollCount = 0;
-  if (vmState.id) { loadVmDetail({ quiet: true }); schedulePoll(loadVmDetail, 2000); } else { loadVmList({ quiet: true }); schedulePoll(loadVmList, 3000); }
+  if (vmState.id) { loadVmDetail({ quiet: true }); schedulePoll(loadVmDetail, 2000, { light: true }); } else { loadVmList({ quiet: true }); schedulePoll(loadVmList, 3000); }
 }
 
 export async function vmConsole(v) {
@@ -794,8 +1023,8 @@ async function vmRename(v) {
 }
 
 async function vmResize(v) {
-  let o;
-  try { o = await loadVmOptions(); } catch (e) { toast(`Could not load flavors: ${e.message}`); return; }
+  const flavors = await dialogData('flavors', loadFlavors);
+  if (!flavors) return;
   const cur = v.flavor || {};
   let picked = null;
   const search = h('input', { type: 'search', placeholder: 'Search, e.g. 4 vCPU, 16GB or a flavor name', spellcheck: 'false', autocomplete: 'off' });
@@ -811,7 +1040,7 @@ async function vmResize(v) {
       if (m && m[2]) return f.vcpus === Number(m[1]);
       return f.name.toLowerCase().includes(t) || (m && (f.vcpus === Number(m[1]) || f.ram === Number(m[1]) * 1024));
     });
-    const all = o.flavors.filter((f) => f.name !== cur.name && match(f));
+    const all = flavors.filter((f) => f.name !== cur.name && match(f));
     info.textContent = `${all.length} flavor${all.length === 1 ? '' : 's'}${all.length > 80 ? ' — showing the first 80, type to narrow down' : ''}`;
     list.replaceChildren(...all.slice(0, 80).map((f) => h('label', { class: `vx-flavor ${picked === f.id ? 'on' : ''}`.trim() },
       h('input', { type: 'radio', name: 'flavor', value: f.id, checked: picked === f.id, onchange: () => { picked = f.id; draw(); } }),
@@ -834,7 +1063,7 @@ async function vmResize(v) {
     focus: search,
   });
   if (!ok) return;
-  const f = o.flavors.find((x) => x.id === picked);
+  const f = flavors.find((x) => x.id === picked);
   if (!f) { toast('No flavor selected'); return; }
   const go = await ask({ cancel: 'Cancel',
     title: `Resize ${v.name}?`,
@@ -850,11 +1079,25 @@ async function vmResize(v) {
 }
 
 // ใส่ security group ให้ port เดียว (เรียกจากการ์ดของ port ในแท็บ Network & Security Groups) — เลือกได้หลาย group
+// กำลังรอรายชื่อ group ของปุ่ม Attach — หน้าถูกวาดใหม่ทุก 2 วินาที (poll) ปุ่มที่วาดใหม่ต้องยังแสดงว่ากำลังโหลดและกดซ้ำไม่ได้
+let sgAttachPending = false;
+
 async function vmSgAdd(v, port) {
-  let o;
-  try { o = await loadVmOptions(); } catch (e) { toast(`Could not load security groups: ${e.message}`); return; }
+  if (sgAttachPending) return;
+  let list;
+  sgAttachPending = true;
+  renderVmDetail();
+  try {
+    list = await loadSgNames();
+  } catch (e) {
+    toast(`Could not load security groups: ${e.message}`);
+    return;
+  } finally {
+    sgAttachPending = false;
+    renderVmDetail();
+  }
   const attached = new Set(port.securityGroups.map((g) => g.id));
-  const free = o.securityGroups.filter((g) => !attached.has(g.id));
+  const free = list.filter((g) => !attached.has(g.id));
   if (!free.length) { toast('This port already has every security group in the project'); return; }
 
   const chosen = new Set();
@@ -911,9 +1154,8 @@ async function vmSgRemove(v, g, port) {
 
 // ผูก public IP กับ port ที่กดมา: ใช้ IP ว่างใน project หรือขอใหม่จาก pool
 async function vmFipAttach(v, port) {
-  let o;
-  try { o = await loadVmOptions(); } catch (e) { toast(`Could not load floating IPs: ${e.message}`); return; }
-  vmState.options = null; // รายการ IP ว่างเปลี่ยนบ่อย — ครั้งหน้าโหลดใหม่
+  const o = await dialogData('public IPs', loadFipOptions);
+  if (!o) return;
   let mode = o.freeFloatingIps.length ? 'existing' : 'new';
   const fipSel = h('select', {}, o.freeFloatingIps.map((f) => h('option', { value: f.id }, `${f.ip} · ${f.network}`)));
   const netSel = h('select', {}, o.externalNetworks.map((n) => h('option', { value: n.id }, n.name)));
@@ -931,8 +1173,10 @@ async function vmFipAttach(v, port) {
     ok: 'Attach IP',
   });
   if (!ok) return;
-  if (mode === 'existing') vmAction(v, 'fip-associate', { floatingIpId: fipSel.value, portId: port.id }, { confirm: false });
-  else vmAction(v, 'fip-allocate', { networkId: netSel.value, portId: port.id }, { confirm: false });
+  const sent = mode === 'existing'
+    ? vmAction(v, 'fip-associate', { floatingIpId: fipSel.value, portId: port.id }, { confirm: false })
+    : vmAction(v, 'fip-allocate', { networkId: netSel.value, portId: port.id }, { confirm: false });
+  sent.then(() => forget('fip')); // รายการ IP ว่างเปลี่ยนแล้ว — ครั้งหน้าโหลดใหม่
 }
 
 async function vmFipDetach(v, f) {
@@ -942,7 +1186,7 @@ async function vmFipDetach(v, f) {
     ok: 'Detach IP',
     danger: true,
   });
-  if (ok) { vmState.options = null; vmAction(v, 'fip-disassociate', { floatingIpId: f.id }, { confirm: false }); }
+  if (ok) vmAction(v, 'fip-disassociate', { floatingIpId: f.id }, { confirm: false }).then(() => forget('fip'));
 }
 
 async function vmMetaEdit(v, key = '', value = '') {
@@ -989,6 +1233,7 @@ async function vmDelete(v, typed = '') {
   if (!ok) return;
   if (input.value.trim() !== v.name) { toast(tr('ชื่อเครื่องไม่ตรง — ยังไม่ได้ลบ', 'Name does not match — nothing was deleted')); vmDelete(v, input.value); return; }
   const r = await vmAction(v, 'delete', { confirmName: input.value.trim() }, { confirm: false });
+  if (r) detailKept.delete(`${vmState.pid}:${v.id}`);
   if (r && vmState.id === v.id) location.hash = vmUrl(vmState.pid);
 }
 
