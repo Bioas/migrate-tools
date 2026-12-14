@@ -31,6 +31,7 @@ const zabbixApi = require('./lib/zabbix-api');
 const updater = require('./lib/updater');
 const appOnly = require('./lib/app-only');
 const adminCli = require('./lib/admin-cli');
+const vpn = require('./lib/vpn');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -741,6 +742,11 @@ app.post('/api/update/install', wrap(async (req, res) => {
 
 app.get('/api/versions', wrap(async (_req, res) => {
   res.json(await getVersions());
+}));
+
+// สถานะ VPN + ฟังก์ชันที่ต้องใช้ VPN — ดู lib/vpn.js (?refresh=1 = ตรวจใหม่ ไม่ใช้ผลที่จำไว้)
+app.get('/api/vpn', wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json(await vpn.status({ nipaApiUrl: nipaConfig().authUrl }, req.query.refresh === '1'));
 }));
 
 // Nipa Cloud API (Security Groups / รายชื่อเครื่อง) — ดู lib/nipa.js

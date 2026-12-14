@@ -1,0 +1,72 @@
+/* ===================================================================
+   สถานะ VPN — ชิปบนแถบบน, แถบเตือนของหน้า, ป้าย VPN บนปุ่ม, หน้าต่างรายละเอียด
+   (ใช้ token จาก style.css · glass.css โหลดทีหลังและปรับ token ของธีม)
+   =================================================================== */
+
+/* ---------- ชิปบนแถบบน ---------- */
+.vpn-chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px 0 11px; flex: none;
+  font: inherit; font-size: 12.5px; font-weight: 650; white-space: nowrap; cursor: pointer;
+  color: var(--text-2); background: var(--surface-3); border: 1px solid transparent; border-radius: 999px;
+}
+.vpn-chip:hover { border-color: var(--line-strong); }
+.vpn-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+.vpn-chip[data-state="up"], .vpn-chip[data-state="lan"] { color: var(--ok); background: var(--ok-soft); }
+.vpn-chip[data-state="up"] .vpn-dot, .vpn-chip[data-state="lan"] .vpn-dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.vpn-chip[data-state="warn"] { color: var(--warn); background: var(--warn-soft); }
+.vpn-chip[data-state="warn"] .vpn-dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+.vpn-chip[data-state="down"] { color: var(--fail); background: var(--fail-soft); }
+.vpn-chip[data-state="down"] .vpn-dot { background: var(--fail); animation: vpn-ping 1.8s infinite; }
+.vpn-chip.busy .vpn-dot { animation: vpn-pulse 1s ease-in-out infinite; }
+@keyframes vpn-ping { 0% { box-shadow: 0 0 0 0 var(--fail); } 80%, 100% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes vpn-pulse { 50% { opacity: .3; } }
+@media (max-width: 700px) {
+  .vpn-chip { padding: 0 11px; }
+  .vpn-txt { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vpn-chip .vpn-dot, .vpn-chip.busy .vpn-dot { animation: none; }
+}
+
+/* ---------- แถบเตือนใต้แถบบน ---------- */
+.vpn-banner {
+  max-width: 1480px; margin: 0 auto 16px; padding: 12px 14px 12px 16px;
+  display: flex; align-items: flex-start; gap: 12px;
+  color: var(--warn); background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 14px;
+}
+.vpn-banner[data-state="down"] { color: var(--fail); background: var(--fail-soft); border-color: color-mix(in srgb, var(--fail) 30%, transparent); }
+.vpn-banner > svg { margin-top: 2px; }
+.vpn-banner-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; }
+.vpn-banner-text b { font-size: 14px; }
+.vpn-banner-text span { color: var(--text-2); }
+.vpn-banner-text ul { margin: 2px 0 0; padding-left: 18px; color: var(--text); }
+.vpn-banner-text li small { display: block; color: var(--muted); font-size: 12px; }
+.vpn-banner .btn { flex: none; }
+
+/* ---------- ป้าย VPN บนปุ่มที่ต้องใช้ VPN ---------- */
+.needs-vpn::after {
+  content: 'VPN'; margin-left: 8px; padding: 1px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; letter-spacing: .05em; line-height: 1.6;
+  background: color-mix(in srgb, currentColor 16%, transparent); color: inherit;
+}
+.vpn-blocked::after { content: 'ต้องต่อ VPN'; letter-spacing: 0; background: var(--fail-soft); color: var(--fail); }
+.btn-primary.vpn-blocked::after, .btn-deploy.vpn-blocked::after { background: var(--fail); color: #fff; }
+/* ปุ่มติดตั้ง (ข้อความชิดซ้าย ลูกศรชิดขวา): วางป้ายไว้หน้าลูกศร ไม่ลอยไปท้ายสุดของปุ่ม */
+.btn-deploy.needs-vpn::after { order: 1; margin-left: auto; margin-right: 12px; }
+.btn-deploy > svg { order: 2; }
+
+/* ---------- หน้าต่างรายละเอียด ---------- */
+.vpn-h { margin: 6px 0 0; font-size: 12.5px; letter-spacing: .04em; color: var(--muted); font-weight: 650; }
+.vpn-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.vpn-table th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
+.vpn-table td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.vpn-table small, .vpn-pages small { color: var(--muted); font-weight: 400; }
+.vpn-pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.vpn-page { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+.vpn-page.here { border-color: var(--line-strong); }
+.vpn-page h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--text); }
+.vpn-page ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vpn-page li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 13px; color: var(--text-2); }
+.vpn-foot { margin: 0; font-size: 12px; color: var(--muted); }
+.vpn-why { font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 720px) { .vpn-pages { grid-template-columns: minmax(0, 1fr); } }
