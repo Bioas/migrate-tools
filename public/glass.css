@@ -1,0 +1,353 @@
+/*
+ * ธีม "frosted glass" (โหลดหลังสุด) — พื้นหลังเทาเงินมีรูปทรงโปร่งแสงซ้อนกัน, แถบบนเป็นแคปซูลลอย,
+ * การ์ดเป็นกระจกฝ้ามุมโค้งมาก. ปรับเฉพาะ token สี + รูปทรงของส่วนหลัก ไม่แตะ layout ของแต่ละหน้า
+ */
+
+/* ------------------------------------------------------------ tokens: สว่าง (ค่าเริ่มต้น) */
+:root,
+:root[data-theme="light"] {
+  --bg: #d5d9e2;
+  --bg-grid: transparent;
+  --glow: transparent;
+  --surface: rgba(255, 255, 255, .52);
+  --surface-2: rgba(255, 255, 255, .36);
+  --surface-3: rgba(110, 120, 145, .14);
+  --line: rgba(30, 36, 52, .09);
+  --line-strong: rgba(30, 36, 52, .18);
+  --text: #1a1d25;
+  --text-2: #3b4150;
+  --muted: #6a7282;
+  --accent: #23283a;
+  --accent-hover: #3a4157;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(35, 40, 58, .08);
+  --shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 18px 44px -26px rgba(40, 50, 80, .35);
+  --radius: 22px;
+  --radius-sm: 14px;
+  --glass-blur: blur(22px) saturate(1.3);
+  --shape-a: rgba(255, 255, 255, .44);
+  --shape-b: rgba(255, 255, 255, .2);
+  --shape-c: rgba(176, 186, 232, .34);
+  --shape-edge: rgba(255, 255, 255, .85);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #15171d;
+  --bg-grid: transparent;
+  --glow: transparent;
+  --surface: rgba(48, 52, 64, .52);
+  --surface-2: rgba(60, 65, 80, .38);
+  --surface-3: rgba(255, 255, 255, .09);
+  --line: rgba(255, 255, 255, .09);
+  --line-strong: rgba(255, 255, 255, .18);
+  --text: #eceef4;
+  --text-2: #c0c5d2;
+  --muted: #8b92a3;
+  --accent: #e9ecf5;
+  --accent-hover: #ffffff;
+  --accent-ink: #1a1d25;
+  --accent-soft: rgba(233, 236, 245, .12);
+  --shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 20px 48px -26px rgba(0, 0, 0, .7);
+  --shape-a: rgba(255, 255, 255, .07);
+  --shape-b: rgba(255, 255, 255, .035);
+  --shape-c: rgba(110, 120, 190, .16);
+  --shape-edge: rgba(255, 255, 255, .16);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { --bg: #d5d9e2; }
+}
+
+/* ------------------------------------------------------------ พื้นหลัง: แผ่นกระจกโปร่งแสงลอยไปมาช้า ๆ
+   (<div class="bg-fx"> ใน index.html) — ขยับด้วย transform อย่างเดียว ไม่ทำให้หน้า layout / paint ใหม่ */
+body { background: var(--bg); background-image: none; isolation: isolate; }
+.bg-fx { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.bg-fx > div { position: absolute; will-change: transform; }
+/* แสงฟุ้งสองมุม */
+.bg-glow {
+  inset: -25%;
+  background:
+    radial-gradient(34% 32% at 76% 72%, var(--shape-c), transparent 72%),
+    radial-gradient(30% 28% at 24% 26%, var(--shape-b), transparent 72%);
+  animation: bg-glow 24s ease-in-out infinite alternate;
+}
+/* แผ่นใหญ่ด้านซ้าย — ขอบขวาเป็นเส้นสว่างเฉียงพาดจอ */
+.bg-tile-a {
+  left: calc(32% - 98.3vmax); top: calc(50% - 21.1vmax); width: 110vmax; height: 110vmax; border-radius: 9vmax;
+  background: linear-gradient(90deg, transparent 58%, var(--shape-b));
+  box-shadow: inset -1.5px 0 0 var(--shape-edge);
+  transform: rotate(-38deg);
+  animation: bg-tile-a 32s ease-in-out infinite alternate;
+}
+/* จานกลมกลางจอ — ขนาดอิงด้านที่สั้นกว่าของจอ (vmin) จะได้เป็นวงกลมเสมอ ไม่ยืดตามสัดส่วนหน้าต่าง */
+.bg-disc {
+  left: calc(50% - 56vmin); top: calc(50% - 56vmin); width: 112vmin; height: 112vmin; border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, var(--shape-a), var(--shape-b) 78%);
+  box-shadow: inset 0 0 0 1px var(--shape-b), inset -3px -4px 6px -2px var(--shape-edge), inset -3vmin -4vmin 8vmin -2vmin var(--shape-c);
+  animation: bg-disc 22s ease-in-out infinite alternate;
+}
+/* แผ่นมุมโค้งโผล่จากมุมขวาล่าง */
+.bg-tile-b {
+  left: calc(100% - 32vmax); top: calc(100% - 6.4vmax); width: 64vmax; height: 64vmax; border-radius: 8vmax;
+  background: linear-gradient(160deg, var(--shape-c), transparent 46%);
+  box-shadow: inset 1.5px 1.5px 0 var(--shape-edge);
+  transform: rotate(20deg);
+  animation: bg-tile-b 28s ease-in-out infinite alternate;
+}
+@keyframes bg-glow {
+  from { transform: translate3d(-5%, -3%, 0) scale(1); }
+  to { transform: translate3d(5%, 4%, 0) scale(1.12); }
+}
+@keyframes bg-tile-a {
+  from { transform: translate3d(-2vmax, 1vmax, 0) rotate(-42deg); }
+  to { transform: translate3d(3vmax, -1vmax, 0) rotate(-33deg); }
+}
+@keyframes bg-disc {
+  from { transform: translate3d(-2%, 1.5%, 0) rotate(-5deg) scale(.97); }
+  to { transform: translate3d(2.5%, -2%, 0) rotate(6deg) scale(1.05); }
+}
+@keyframes bg-tile-b {
+  from { transform: translate3d(2vmax, 2vmax, 0) rotate(14deg); }
+  to { transform: translate3d(-3vmax, -3vmax, 0) rotate(27deg); }
+}
+/* ปิด "Animation effects" ใน Windows ไว้ = พื้นหลังนิ่ง */
+@media (prefers-reduced-motion: reduce) {
+  .bg-fx > div { animation: none; }
+}
+
+/* ------------------------------------------------------------ แถบบน: แคปซูลลอยแถวเดียว
+   แคปซูลสูง 44px + ขอบบน 12px (--topbar-gap) — ปุ่มย่อ/ขยาย/ปิด (.win-ctl) ใช้ระยะเดียวกันจึงอยู่แนวเดียวกัน
+   ไม่ตัดบรรทัดจนกว่าจอจะแคบ (≤1180px) — ก่อนหน้านั้นให้ชื่อ project ย่อด้วย … แทน */
+:root { --topbar-gap: 12px; }
+.topbar { flex-wrap: nowrap; justify-content: flex-start; gap: 10px; padding: var(--topbar-gap) 0 14px; }
+.brand, .crumbs, .views, .top-actions, .win-ctl {
+  display: flex; align-items: center; flex: none; height: 44px; padding: 0 5px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-radius: 999px;
+}
+.brand { padding: 0 16px 0 5px; gap: 10px; }
+.mark { width: 34px; height: 34px; border-radius: 50%; box-shadow: none; background: var(--accent); color: var(--accent-ink); }
+.mark svg { width: 18px; height: 18px; }
+.brand-text b { font-size: 15px; white-space: nowrap; }
+
+.crumbs { flex: 0 1 auto; min-width: 0; margin-left: 0; gap: 2px; }
+.crumb { height: 34px; border-radius: 999px; }
+.crumb.on { background: var(--surface-3); border-color: transparent; }
+.crumb-sep { color: var(--muted); opacity: .6; }
+.proj-switch { flex: 0 1 auto; min-width: 0; height: 34px; border: 0; border-radius: 999px; background: var(--surface-3); }
+.proj-switch select { min-width: 0; width: 100%; max-width: 300px; height: 34px; }
+.proj-switch:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.views { margin: 0; padding: 0 4px; gap: 2px; }
+.views a { height: 34px; padding: 0 14px; border-radius: 999px; transition: background .15s, color .15s; }
+.views a:hover { background: var(--surface-3); }
+.views a.on { background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 14px -8px var(--accent); }
+
+.top-actions { margin-left: auto; padding: 0 5px; gap: 2px; }
+.icon-btn { width: 34px; height: 34px; border-radius: 50%; border-color: transparent; background: transparent; }
+.icon-btn:hover { background: var(--surface-3); border-color: transparent; }
+.top-actions .icon-btn.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.live-chip, .update-chip { height: 34px; border-radius: 999px; }
+.update-chip { padding: 0 14px; background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+
+/* ปุ่มย่อ / ขยาย / ปิดของโปรแกรม (Electron เปิดใช้ด้วย shell.js → setupAppWindow) — ลอยมุมขวาบน ไม่ขยับตามการเลื่อนหน้า */
+.win-ctl { position: fixed; top: var(--topbar-gap); right: 12px; z-index: 40; gap: 2px; -webkit-app-region: no-drag; }
+.win-ctl button {
+  width: 34px; height: 34px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  border: 0; border-radius: 50%; background: transparent; color: var(--text-2); transition: background .15s, color .15s;
+}
+.win-ctl button:hover { background: var(--surface-3); color: var(--text); }
+.win-ctl .win-close:hover { background: var(--fail); color: #fff; }
+.win-ctl svg { width: 16px; height: 16px; stroke-width: 1.9; }
+.win-ctl .i-restore { display: none; }
+.maximized .win-ctl .i-max { display: none; }
+.maximized .win-ctl .i-restore { display: block; }
+/* เว้นที่ด้านขวาของแถบบนให้ .win-ctl: ความกว้างปุ่ม ~120px + ขอบ 12px + ช่องว่าง 10px − ระยะที่หน้าเว็บเว้นขอบอยู่แล้ว */
+.in-app .topbar { padding-right: max(0px, calc(142px - max(clamp(16px, 2.4vw, 32px), (100vw - 1480px) / 2))); }
+/* แถบบางๆ ที่ลากย้ายหน้าต่างได้ แม้แถบบนเลื่อนพ้นจอไปแล้ว */
+.in-app::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-gap); z-index: 35; -webkit-app-region: drag; }
+
+@media (max-width: 1340px) {
+  .brand { padding: 0 5px; }
+  .brand-text { display: none; }
+}
+/* จอแคบ: แถวแรก = ชื่อโปรแกรม + project (ยืดเต็ม) + ปุ่มด้านขวา · แถวสอง = เมนูของ project เต็มความกว้าง */
+@media (max-width: 1180px) {
+  .topbar { flex-wrap: wrap; }
+  .brand { order: 1; padding: 0 16px 0 5px; }
+  .brand-text { display: flex; }
+  .crumbs { order: 2; flex: 1 1 0; width: auto; }
+  .top-actions { order: 3; }
+  .views { order: 4; flex: 1 1 100%; width: auto; }
+  .views a { flex: 1; justify-content: center; }
+}
+
+/* ------------------------------------------------------------ การ์ด / กล่อง: กระจกฝ้า */
+.deploy, .card-plain, .pcard, .history, .set-card, .batch, .vx-sgcard, .vx-rulebox, .proj-empty,
+.sg-card, .vm-list, .zh-result {
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-color: var(--line); border-radius: var(--radius);
+}
+.pcard { transition: transform .18s, box-shadow .18s; }
+.pcard:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+.pcard .proj-dot { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.page-head h1 { font-size: 26px; }
+.kicker { letter-spacing: .08em; }
+
+/* ------------------------------------------------------------ ปุ่ม / ช่องกรอก / ป้าย */
+.btn { border-radius: 999px; }
+.btn-deploy { border-radius: 999px; }
+.btn-primary:hover:not(:disabled), .btn-deploy:hover:not(:disabled) { background: var(--accent-hover); }
+.btn-outline { background: var(--surface); }
+.btn-ghost { background: var(--surface-2); border-color: var(--line); }
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea {
+  background: var(--surface-2); border-color: var(--line); border-radius: 14px;
+}
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--line-strong); }
+.pill { border-radius: 999px; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+
+/* ------------------------------------------------------------ ที่ลอยทับ: ทึบกว่าเพื่ออ่านง่าย */
+.dlg, .rmenu, .sugg {
+  background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--text);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4); backdrop-filter: blur(30px) saturate(1.4);
+  border-radius: var(--radius); border: 1px solid var(--line-strong);
+}
+.rmenu, .sugg { border-radius: 18px; }
+.dlg::backdrop { background: rgba(30, 36, 52, .28); }
+.toast { border-radius: 999px; }
+.cfg-io { border-top-color: var(--line); }
+
+
+/* ------------------------------------------------------------ ส่วนที่ค้างตอนเลื่อน (หัวตาราง / แถบปุ่มล่าง / แถบบันทึก)
+   พื้นการ์ดเป็นกระจกโปร่ง แถวที่เลื่อนผ่านจะทะลุให้เห็น — ใช้พื้นทึบ (--sticky-bg) + เบลอด้านหลัง */
+:root, :root[data-theme="light"] { --sticky-bg: rgba(236, 238, 243, .94); }
+:root[data-theme="dark"] { --sticky-bg: rgba(31, 34, 43, .94); }
+.sg-table thead th, .srv-table thead th, .mem-plan th {
+  background: var(--sticky-bg);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.bulkbar, .set-foot {
+  background: var(--sticky-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3);
+}
+.set-foot { border-color: var(--line-strong); }
+/* ปุ่มติดตั้ง (หน้า Zabbix): ลอยเป็นปุ่มเดี่ยวมุมขวาล่าง ไม่มีแถบพื้นพาดทับฟอร์มด้านซ้าย */
+.deploy-foot { background: transparent; border-top: 0; pointer-events: none; }
+.deploy-foot > * { pointer-events: auto; }
+.deploy-foot .btn-deploy { border-radius: 999px; box-shadow: 0 14px 30px -12px rgba(20, 26, 44, .55); }
+.deploy-foot .form-error { background: var(--sticky-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fail) 35%, transparent); }
+
+/* ------------------------------------------------------------ สีตัวอักษรบนพื้นสีสถานะ (ธีมสว่าง สีเขียว/แดงเข้ม → ใช้ตัวขาว) */
+:root[data-theme="light"] .stage.done .node,
+:root[data-theme="light"] .rd-steps li.done::before { color: #fff; }
+
+/* ------------------------------------------------------------ หน้า Projects: การ์ดสูงเท่ากัน ปุ่มชิดล่าง · คำอธิบายไม่ตัดคำเดี่ยวไว้บรรทัดสุดท้าย */
+.pcard { grid-template-rows: auto auto auto 1fr; }
+.pcard-head { min-height: 30px; }
+.pcard-actions { align-self: end; }
+.page-head p, .set-head p, .cred-note { text-wrap: pretty; }
+
+/* ------------------------------------------------------------ Security Groups: รายละเอียด group — rule กับเครื่องวางคู่กันเมื่อกว้างพอ ไม่งั้นเรียงลงมา
+   (เดิมแบ่ง 5:6 ตามความกว้างจอ ตาราง rule ถูกตัดคอลัมน์ IP เมื่อการ์ดแคบ) */
+.gd { grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
+/* หัวตารางในรายละเอียด group (rule ขาเข้า / ขาออก / เครื่องที่ใช้): ค้างอยู่บนสุดของกล่องที่เลื่อนได้ของตัวเอง */
+.gd .gd-table th { position: sticky; top: 0; z-index: 1; background: var(--sticky-bg); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+
+/* ------------------------------------------------------------ scrollbar
+   ซ่อนของหน้า (ขอบขวาของหน้าต่าง) และแถบแท็บที่เลื่อนข้าง — ยังเลื่อนได้ด้วยล้อเมาส์ / ทัชแพด / คีย์บอร์ด
+   กล่องที่เลื่อนในตัว (รายชื่อเครื่อง ตาราง log dialog) ยังมีแถบบาง ๆ ให้รู้ว่ามีข้อมูลต่อด้านล่าง */
+:root, :root[data-theme="light"] { --scroll: rgba(40, 50, 80, .24); --scroll-hover: rgba(40, 50, 80, .42); }
+:root[data-theme="dark"] { --scroll: rgba(255, 255, 255, .18); --scroll-hover: rgba(255, 255, 255, .34); }
+html, body, .set-nav, .stages { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, .set-nav::-webkit-scrollbar, .stages::-webkit-scrollbar { display: none; }
+.log { scrollbar-width: auto; scrollbar-color: auto; } /* เคยตั้งสีเองไว้ — ให้ใช้แบบเดียวกับกล่องอื่น */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+*::-webkit-scrollbar-thumb { background: var(--scroll); background-clip: padding-box; border: 3px solid transparent; border-radius: 999px; min-height: 32px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--scroll-hover); background-clip: padding-box; }
+.log::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .2); background-clip: padding-box; }
+
+/* ------------------------------------------------------------ dropdown (<select>)
+   ใช้ customizable select ของ Chromium (appearance: base-select — Electron 45 / Chromium 135+ รองรับ)
+   รายการที่เปิดออกมาเป็นกระจกแบบเดียวกับการ์ด แทนกล่องของ Windows (พื้นขาว แถบน้ำเงิน มุมเหลี่ยม)
+   ยังเป็น <select> เดิม: คีย์บอร์ด (ลูกศร / พิมพ์ตัวอักษร / Enter / Esc) และ screen reader ทำงานเหมือนเดิม
+   เบราว์เซอร์ที่ไม่รองรับจะได้ dropdown ปกติพร้อมลูกศร (กฎใน @supports not) */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select {
+    display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 14px; text-align: left;
+    background: var(--surface-2); cursor: pointer;
+  }
+  select:hover { background: var(--surface); }
+  select:open { border-color: var(--line-strong); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
+  select::picker-icon {
+    content: ""; flex: none; width: 16px; height: 16px; margin-left: auto; background: var(--muted);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 16px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 16px no-repeat;
+    transition: rotate .18s ease;
+  }
+  select:open::picker-icon { rotate: 180deg; background: var(--text-2); }
+
+  ::picker(select) {
+    margin: 6px 0; padding: 6px; min-inline-size: anchor-size(self-inline); max-inline-size: min(520px, calc(100vw - 24px));
+    max-block-size: min(340px, 60vh); overflow-y: auto; overscroll-behavior: contain;
+    /* เปิดลงด้านล่างก่อนเสมอ กลับขึ้นด้านบนเฉพาะเมื่อด้านล่างไม่พอ (ค่าเริ่มต้นของ Chromium เลือกฝั่งที่ที่ว่างมากกว่า จึงชอบเปิดขึ้นทับป้ายชื่อช่อง) */
+    position-area: block-end span-inline-end; position-try-order: normal; position-try-fallbacks: flip-block;
+    color: var(--text); background: color-mix(in srgb, var(--bg) 88%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+    border: 1px solid var(--line-strong); border-radius: 16px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 22px 48px -18px rgba(20, 26, 44, .5), 0 2px 8px rgba(20, 26, 44, .08);
+    /* เปิด: จางเข้า + เลื่อนลงเล็กน้อย */
+    opacity: 0; translate: 0 -4px;
+    transition: opacity .14s ease, translate .14s ease, display .14s allow-discrete, overlay .14s allow-discrete;
+  }
+  ::picker(select):popover-open { opacity: 1; translate: 0 0; }
+  @starting-style { ::picker(select):popover-open { opacity: 0; translate: 0 -4px; } }
+
+  option {
+    display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 7px 12px; border-radius: 10px;
+    font-size: 13.5px; font-weight: 500; line-height: 1.4; color: var(--text-2); cursor: pointer; white-space: normal;
+  }
+  option + option { margin-top: 2px; }
+  option:hover, option:focus-visible { background: var(--surface-3); color: var(--text); outline: none; }
+  option:checked { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+  option:disabled { opacity: .45; cursor: default; }
+  /* เครื่องหมายถูกอยู่ท้ายแถว (ค่าเริ่มต้นของ Chromium อยู่หน้าข้อความ) */
+  option::checkmark { order: 1; margin-left: auto; color: var(--accent); font-weight: 700; }
+  optgroup { padding: 4px 0; font-weight: 600; font-size: 12px; color: var(--muted); }
+
+  /* ตัวสลับ project บนแถบบน: ไม่มีกรอบของตัวเอง (อยู่ในแคปซูลแล้ว) และเว้นที่ให้จุดสีด้านซ้าย */
+  .proj-switch select { padding: 0 10px 0 28px; background: transparent; border: 0; box-shadow: none; }
+  .proj-switch select:open { box-shadow: none; }
+  /* แถบบนเป็นที่ลากหน้าต่าง — รายการที่เปิดทับลงมาต้องกดได้ */
+  .in-app option { -webkit-app-region: no-drag; }
+}
+@supports not (appearance: base-select) {
+  select {
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+  }
+}
+
+/* ------------------------------------------------------------ สวิตช์เปิด / ปิด (ใช้หน้าตาเดียวกันทั้งแอป) */
+/* .switch อยู่บนแถบหัวของ log ซึ่งเป็นพื้นมืดเสมอ (ทั้งสองธีม) — ใช้สีชุดเดียวกับ log ไม่ตามธีม */
+.switch { gap: 10px; color: #8c97a6; }
+.switch:hover { color: #cfd7e1; }
+.switch .track { width: 38px; height: 22px; box-sizing: border-box; background: #232a33; border: 1px solid #3a4350; transition: background .15s, border-color .15s; }
+.switch .track::after { top: 2px; left: 2px; width: 16px; height: 16px; background: #8c97a6; box-shadow: 0 1px 2px rgba(0, 0, 0, .35); transition: transform .15s, background .15s; }
+.switch input:checked + .track { background: #2f9e6a; border-color: #2f9e6a; }
+.switch input:checked + .track::after { transform: translateX(16px); background: #fff; }
+.zh-toggle input[type=checkbox], .set-card .check-field input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 38px; height: 22px; margin: 1px 0 0; padding: 0;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-3); cursor: pointer; transition: background .15s, border-color .15s;
+}
+.zh-toggle input[type=checkbox]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--text-2); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s, background .15s;
+}
+.zh-toggle input[type=checkbox]:checked, .set-card .check-field input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.zh-toggle input[type=checkbox]:checked::after, .set-card .check-field input[type=checkbox]:checked::after { transform: translateX(16px); background: var(--accent-ink); }

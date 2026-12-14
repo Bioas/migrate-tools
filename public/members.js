@@ -1,4 +1,4 @@
-/* สมาชิกของ project — ดูรายชื่อ + role (Nipa API) และเพิ่ม / แก้ / ถอน role ผ่านเครื่อง admin (openstack CLI)
+/* user ของ project — ดูรายชื่อ + role (Nipa API) และเพิ่ม / แก้ / ถอน role ผ่านเครื่อง admin (openstack CLI)
  * ES module — helper มาจาก core.js (ดู import ด้านล่าง), shell.js เรียก membersOpen(pid)
  */
 import { $, $$, MENU_ICON, ask, callout, choose, closeRowMenu, copyBtn, copyText, h, nipa, renderAudit, setBusy, shell, toast, toggleRowMenu } from './core.js';
@@ -49,6 +49,29 @@ const roleClass = (r) => (r === 'project_owner' ? 'owner' : /admin/.test(r) ? 'a
 const rolePill = (r, extra = '') => h('span', { class: `role-pill ${roleClass(r)} ${extra}`.trim() }, r);
 const canAdmin = () => Boolean(mem.data && mem.data.adminConfigured);
 
+// เพิ่ม / แก้ / ถอน user = รันคำสั่ง openstack บนเครื่อง admin ผ่าน SSH → ต้องมี host, SSH user, SSH password
+function adminMissing() {
+  const a = (shell.settings && shell.settings.adminHost) || {};
+  const sys = (shell.system && shell.system.adminHost) || {};
+  return [!a.host && 'host', !a.user && 'SSH user', !sys.passwordSet && 'SSH password'].filter(Boolean);
+}
+
+async function adminNeeded() {
+  const missing = adminMissing();
+  const go = await ask({
+    title: 'ต้องตั้งค่าเครื่อง admin ก่อน',
+    body: [
+      h('p', {}, 'การเพิ่ม / แก้ / ถอน user ทำผ่านคำสั่ง openstack บนเครื่อง admin (SSH + openrc) — ต่อ VPN อย่างเดียวยังไม่พอ'),
+      callout('warn', missing.length ? `ยังขาด: ${missing.join(', ')}` : 'ตั้งค่าครบแล้วแต่ข้อมูลในหน้านี้ยังเก่า — กดโหลดใหม่'),
+      h('p', { class: 'hint' }, 'กรอกในหน้าตั้งค่า → "เครื่อง admin" แล้วกด "ทดสอบการเชื่อมต่อ" ก่อนบันทึก'),
+    ],
+    ok: missing.length ? 'ไปตั้งค่าเครื่อง admin' : 'โหลดใหม่',
+  });
+  if (!go) return;
+  if (missing.length) location.hash = '#/settings/admin';
+  else loadMembers();
+}
+
 function renderRoleFilter(d) {
   const sel = $('#memRole');
   const all = d ? [...d.users, ...d.groups] : [];
@@ -68,14 +91,17 @@ function renderMembers() {
 
   closeRowMenu(); // ปุ่มเดิมจะถูกสร้างใหม่
   note.hidden = true;
-  if (mem.error) { note.hidden = false; note.className = 'mem-note fail'; note.textContent = `โหลดรายชื่อสมาชิกไม่ได้: ${mem.error}`; }
+  if (mem.error) { note.hidden = false; note.className = 'mem-note fail'; note.textContent = `โหลดรายชื่อ user ไม่ได้: ${mem.error}`; }
   else if (d && !d.adminConfigured) {
     note.hidden = false;
-    note.className = 'mem-note';
-    note.replaceChildren('ดูรายชื่อได้ — ถ้าจะเพิ่ม แก้ หรือถอน role ให้ตั้งค่า "เครื่อง admin" (SSH + openrc) ใน ', h('a', { href: '#/settings' }, 'หน้าตั้งค่า'), ' ก่อน');
+    note.className = 'mem-note warn';
+    note.replaceChildren(
+      h('span', {}, h('b', {}, 'ยังเพิ่ม / แก้ / ถอน user ไม่ได้'), ` — ต้องตั้งค่าเครื่อง admin ก่อน (ยังขาด: ${adminMissing().join(', ')}) · ดูรายชื่อได้ตามปกติ`),
+      h('a', { class: 'btn btn-ghost btn-sm', href: '#/settings/admin' }, 'ไปตั้งค่าเครื่อง admin'));
   }
-  $('#memAdd').disabled = !canAdmin();
-  $('#memAddOther').disabled = !canAdmin();
+  // ไม่ปิดปุ่ม — กดแล้วบอกว่าขาดอะไรและพาไปตั้งค่า (ปุ่มที่กดไม่ได้เฉย ๆ ไม่บอกเหตุผล)
+  $('#memAdd').disabled = !d;
+  $('#memAddOther').disabled = false;
   $('#memExport').disabled = !d;
   renderRoleFilter(d);
 
@@ -92,7 +118,7 @@ function renderMembers() {
     ...d.groups.filter(match).map((g) => ({ ...g, group: true })),
   ].map((x) => memberRow(x, d, owners));
   const filtered = q.length || mem.role;
-  body.replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: 5, class: 'no-match' }, filtered ? 'ไม่พบสมาชิกที่ตรงกับตัวกรอง' : 'ยังไม่มีสมาชิก'))]));
+  body.replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: 5, class: 'no-match' }, filtered ? 'ไม่พบ user ที่ตรงกับตัวกรอง' : 'ยังไม่มี user'))]));
   const shown = filtered ? ` · แสดง ${rows.length}` : '';
   $('#memMeta').textContent = `${p ? `${p.name} · ` : ''}${d.users.length} user${d.groups.length ? ` · ${d.groups.length} กลุ่ม` : ''} · project_owner ${owners.length} คน${shown}`;
 }
@@ -185,7 +211,7 @@ const cmdBlock = (cmds) => (cmds.length
   : null);
 
 // ------------------------------------------------------------ ช่วยพิมพ์ email: แนะนำ user ที่มีในระบบ
-// รายชื่อทั้ง domain ดึงจากเครื่อง admin (server cache 10 นาที) — ถ้าดึงไม่ได้ใช้สมาชิกของ project นี้แทน
+// รายชื่อทั้ง domain ดึงจากเครื่อง admin (server cache 10 นาที) — ถ้าดึงไม่ได้ใช้ user ของ project นี้แทน
 const USER_DIR_TTL_MS = 10 * 60 * 1000;
 const userDir = {}; // domain -> { users, at, error, promise }
 function loadUserDir(domain, refresh = false) {
@@ -203,7 +229,7 @@ let swallowDlgCancel = false; // Esc ปิดรายการแนะนำ 
 $('#dlg').addEventListener('cancel', (e) => { if (swallowDlgCancel) { e.preventDefault(); swallowDlgCancel = false; } });
 
 // ช่องเลือก user แบบ chip — 1 คน = 1 chip, พิมพ์บางส่วนของชื่อแล้วเลือกจากรายการแนะนำ
-// members = สมาชิกของ project ปลายทาง (ติดป้าย "อยู่แล้ว")
+// members = user ของ project ปลายทาง (ติดป้าย "อยู่แล้ว")
 // fallback(domain) = { users, label } รายชื่อสำรองเมื่อดึงรายชื่อทั้ง domain จากเครื่อง admin ไม่ได้
 //   (Nipa API ด้วย credential ของ project ไม่มีสิทธิ์ list user — มีแต่เครื่อง admin)
 function userPicker({ initial = '', domain, members = [], fallback = () => null, max = 30 }) {
@@ -450,7 +476,7 @@ function userPicker({ initial = '', domain, members = [], fallback = () => null,
   };
 }
 
-// ------------------------------------------------------------ เพิ่มสมาชิก (หลายคน หลาย role ในครั้งเดียว)
+// ------------------------------------------------------------ เพิ่ม user (หลายคน หลาย role ในครั้งเดียว)
 // other = true: project ใดก็ได้ (ระบุ ID / ชื่อ) — ไม่ต้องเชื่อมต่อ project นั้นในเว็บ
 async function openAddMembers({ other = false, prev = {} } = {}) {
   const d = mem.data;
@@ -466,7 +492,7 @@ async function openAddMembers({ other = false, prev = {} } = {}) {
   const DEFAULT_ROLE = ['resource_admin', 'member'].find((r) => roles.includes(r)) || roles[0];
   const picks = roleChecks(roles, prev.roles || [DEFAULT_ROLE]);
 
-  // รายชื่อสำรอง: สมาชิกของ project ที่เปิดอยู่ (เป็น user ใน domain เดียวกัน) — ใช้กับ project อื่นได้ถ้า domain ตรงกัน
+  // รายชื่อสำรอง: user ของ project ที่เปิดอยู่ (เป็น user ใน domain เดียวกัน) — ใช้กับ project อื่นได้ถ้า domain ตรงกัน
   const here = shell.projects.find((x) => x.id === mem.pid);
   const people = userPicker({
     initial: prev.emailText || '',
@@ -474,13 +500,13 @@ async function openAddMembers({ other = false, prev = {} } = {}) {
     domain: () => (other ? projectDomain.value.trim() : d.domain),
     members: other ? [] : d.users,
     fallback: (dom) => (d && d.users.length && dom.toLowerCase() === String(d.domain).toLowerCase()
-      ? { users: d.users, label: other ? `สมาชิกของ project ${here ? here.name : 'ที่เปิดอยู่'}` : 'สมาชิกของ project นี้' }
+      ? { users: d.users, label: other ? `user ของ project ${here ? here.name : 'ที่เปิดอยู่'}` : 'user ของ project นี้' }
       : null),
   });
   if (other) projectDomain.addEventListener('change', people.reload);
 
   const ok = await ask({
-    title: other ? 'เพิ่มสมาชิกให้ project อื่น' : 'เพิ่มสมาชิกเข้า project',
+    title: other ? 'เพิ่ม user ให้ project อื่น' : 'เพิ่ม user เข้า project',
     body: [
       other ? h('div', { class: 'grid-2' },
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Project ID หรือชื่อ project'), project),
@@ -558,7 +584,7 @@ async function openAddMembers({ other = false, prev = {} } = {}) {
     res = await nipa('POST', url('add'), { ...payload, emails: ready.map((r) => r.email) });
   } catch (e) {
     setBusy(btn, false);
-    await ask({ title: 'เพิ่มสมาชิกไม่สำเร็จ', body: [callout('fail', e.message), h('p', { class: 'hint' }, 'บางคำสั่งอาจรันไปแล้ว — ดูรายชื่อล่าสุดและประวัติด้านล่าง')], ok: 'ปิด' });
+    await ask({ title: 'เพิ่ม user ไม่สำเร็จ', body: [callout('fail', e.message), h('p', { class: 'hint' }, 'บางคำสั่งอาจรันไปแล้ว — ดูรายชื่อล่าสุดและประวัติด้านล่าง')], ok: 'ปิด' });
     if (!other || plan.project.id === mem.pid) loadMembers();
     return;
   }
@@ -678,5 +704,5 @@ $('#memSearch').addEventListener('input', (e) => { mem.query = e.target.value.tr
 $('#memRole').addEventListener('change', (e) => { mem.role = e.target.value; renderMembers(); });
 $('#memRefresh').addEventListener('click', loadMembers);
 $('#memExport').addEventListener('click', exportMembers);
-$('#memAdd').addEventListener('click', () => openAddMembers());
-$('#memAddOther').addEventListener('click', () => openAddMembers({ other: true }));
+$('#memAdd').addEventListener('click', () => (canAdmin() ? openAddMembers() : adminNeeded()));
+$('#memAddOther').addEventListener('click', () => (canAdmin() ? openAddMembers({ other: true }) : adminNeeded()));

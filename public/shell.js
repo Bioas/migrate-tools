@@ -1,22 +1,23 @@
-/* โครงหน้าเว็บ: Projects -> (VM | Zabbix | Security Groups | สมาชิก) + ตั้งค่า
+/* โครงหน้าเว็บ: Projects -> (VM | Zabbix | Security Groups | User) + ตั้งค่า
  * จุดเริ่มของหน้าเว็บ (<script type="module" src="shell.js">) — import core.js และทุกหน้า
  * แต่ละไฟล์เป็น ES module แยก scope กัน: ใช้ของไฟล์อื่นได้เฉพาะที่ export / import ไว้ (ตรวจด้วย npm run check)
  *
  * route (hash)
  *   #/                              รายการ project + เชื่อมต่อ
- *   #/settings                      ตั้งค่า
+ *   #/settings[/<หมวด>]             ตั้งค่า (เช่น #/settings/admin = เปิดหมวดเครื่อง admin)
  *   #/p/<pid>/zabbix[/job/<jobId>]  ติดตั้ง Zabbix บนเครื่องใน project
  *   #/p/<pid>/sg                    Security Groups ของ project
  *   #/p/<pid>/vms[/<serverId>]      รายชื่อเครื่อง / รายละเอียดเครื่อง (vms.js)
  */
 import { $, $$, FALLBACK_SETTINGS, api, ask, callout, h, icon, nipa, projectById, projectHref, setBusy, shell, toast } from './core.js';
 import { zb, zbOpen } from './app.js';
-import { sg, sgOpen } from './sg.js';
+import { openPresetEditor, renderPresetSettings, sg, sgOpen } from './sg.js';
 import { membersOpen } from './members.js';
 import { vmsOpen } from './vms.js';
+import { vpnPageChanged, vpnRefresh, vpnStart } from './vpn.js';
 
 const LAST_KEY = 'ops-console:last';
-const PAGE_TITLE = { home: 'Projects', settings: 'ตั้งค่า', zabbix: 'Zabbix', sg: 'Security Groups', members: 'สมาชิก', vms: 'VM' };
+const PAGE_TITLE = { home: 'Projects', settings: 'ตั้งค่า', zabbix: 'Zabbix', sg: 'Security Groups', members: 'User', vms: 'VM' };
 
 
 
@@ -48,7 +49,7 @@ async function loadProjectList() {
 function parseRoute() {
   const hsh = location.hash.replace(/^#/, '');
   let m;
-  if (hsh === '/settings') return { page: 'settings' };
+  if ((m = hsh.match(/^\/settings(?:\/([a-z]+))?$/))) return { page: 'settings', sec: m[1] || null };
   if ((m = hsh.match(/^\/p\/([A-Za-z0-9_-]+)\/vms(?:\/([A-Za-z0-9-]+))?$/))) return { page: 'vms', pid: m[1], vmId: m[2] || null };
   if ((m = hsh.match(/^\/p\/([A-Za-z0-9_-]+)\/(zabbix|sg|members)(?:\/job\/([a-f0-9]+))?$/))) return { page: m[2], pid: m[1], jobId: m[3] || null };
   if ((m = hsh.match(/^job=([a-f0-9]+)$/))) return { page: 'legacy-job', jobId: m[1] }; // ลิงก์รูปแบบเก่า
@@ -79,13 +80,17 @@ async function route() {
   shell.pid = r.pid || null;
   $$('main[data-page]').forEach((m) => { m.hidden = m.dataset.page !== r.page; });
   renderTopbar();
+  vpnPageChanged();
   const p = projectById(shell.pid);
-  document.title = `${PAGE_TITLE[r.page]}${p ? ` · ${p.name}` : ''} · Nipa Ops Console`;
+  document.title = `${PAGE_TITLE[r.page]}${p ? ` · ${p.name}` : ''} · Migration tools`;
   if (r.pid) { try { localStorage.setItem(LAST_KEY, JSON.stringify({ pid: r.pid, tab: r.page })); } catch { /* ignore */ } }
   if (changed) window.scrollTo(0, 0);
 
   if (r.page === 'home') renderHome();
-  else if (r.page === 'settings') renderSettings();
+  else if (r.page === 'settings') {
+    renderSettings();
+    if (r.sec && $$('.set-card', sf).some((c) => c.dataset.sec === r.sec)) showSettingsTab(r.sec);
+  }
   else if (r.page === 'zabbix') zbOpen(r.pid, r.jobId);
   else if (r.page === 'sg') sgOpen(r.pid);
   else if (r.page === 'members') membersOpen(r.pid);
@@ -181,6 +186,61 @@ $('[data-reveal-cred]').addEventListener('click', (e) => {
   e.currentTarget.classList.toggle('on', show);
 });
 
+// ------------------------------------------------------------ config ไฟล์ (ส่งออก / นำเข้า)
+$('#cfgExport').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  setBusy(btn, true, 'กำลังสร้างไฟล์...');
+  try {
+    const d = await nipa('POST', '/config/export', {});
+    const url = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2) + '\n'], { type: 'application/json' }));
+    const a = h('a', { href: url, download: `migration-tools-config-${new Date().toISOString().slice(0, 10)}.json` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`ดาวน์โหลด config แล้ว (${d.projects.length} project) — ไฟล์มี secret เก็บให้ดี`);
+  } catch (ex) {
+    toast(ex.message);
+  } finally {
+    setBusy(btn, false);
+  }
+});
+
+$('#cfgImport').addEventListener('click', () => $('#cfgFile').click());
+$('#cfgFile').addEventListener('change', async (e) => {
+  const input = e.currentTarget;
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  const err = $('#credError');
+  err.hidden = true;
+  const btn = $('#cfgImport');
+  setBusy(btn, true, 'กำลังนำเข้า...');
+  try {
+    if (file.size > 60 * 1024) throw new Error('ไฟล์ใหญ่เกินไป — ไม่ใช่ config ของระบบนี้');
+    let cfg;
+    try { cfg = JSON.parse(await file.text()); } catch { throw new Error('อ่านไฟล์ไม่ได้ — ต้องเป็นไฟล์ .json'); }
+    const d = await nipa('POST', '/config/import', cfg);
+    shell.settings = d.settings;
+    await Promise.all([loadShellSettings(), loadProjectList()]);
+    renderHome();
+    vpnRefresh(true);
+    const bad = d.results.filter((r) => !r.ok);
+    const ok = d.results.length - bad.length;
+    if (bad.length) {
+      err.replaceChildren(`นำเข้าค่าตั้งค่าแล้ว · เชื่อมต่อได้ ${ok}/${d.results.length} project`, ...bad.map((r) => h('div', {}, `${r.name || '(ไม่มีชื่อ)'}: ${r.error}`)));
+      err.hidden = false;
+    } else {
+      toast(`นำเข้า config แล้ว — เชื่อมต่อ ${ok} project`);
+    }
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.hidden = false;
+  } finally {
+    setBusy(btn, false);
+  }
+});
+
 function forgetProjectState(pid) {
   if (sg.active === pid) { sg.active = null; sg.groups = []; sg.servers = []; }
   if (zb.pid === pid) { zb.pid = null; zb.servers = []; }
@@ -247,6 +307,7 @@ function navDot(sec, on, tip) {
 
 function renderSettings() {
   const s = shell.settings || FALLBACK_SETTINGS;
+  renderPresetSettings();
   $('#settingsError').hidden = true;
   $('#setDirty').hidden = true;
   fillFields('zabbix', s.zabbix);
@@ -370,6 +431,7 @@ sf.addEventListener('submit', async (e) => {
     shell.system = d.system;
     zb.pid = null; // ให้หน้า Zabbix เติมฟอร์มด้วยค่าใหม่เมื่อเปิดครั้งถัดไป
     renderSettings();
+    vpnRefresh(true); // ปลายทาง (เครื่อง admin / Zabbix API) อาจเปลี่ยน
     toast('บันทึกการตั้งค่าแล้ว');
   } catch (ex) {
     err.textContent = ex.message;
@@ -429,6 +491,7 @@ $('#zapiTest').addEventListener('click', async () => {
 });
 
 $('#settingsReset').addEventListener('click', () => { renderSettings(); toast('คืนค่าที่บันทึกไว้แล้ว'); });
+$('#presetCreate').addEventListener('click', () => openPresetEditor());
 
 // ------------------------------------------------------------ presence
 // ต่อค้างไว้ตลอดเพื่อบอก server ว่าหน้าต่างนี้ยังเปิดอยู่ — เปิดผ่าน launcher แล้วปิดครบทุกหน้าต่าง server จะปิดตาม
@@ -447,19 +510,27 @@ function keepPresence() {
 }
 
 // ------------------------------------------------------------ หน้าต่างโปรแกรม (Electron — electron/preload.js)
-// แถบบนใช้ลากหน้าต่าง (CSS .in-app) · ปุ่มย่อ/ขยาย/ปิดของ Windows วางทับมุมขวา สีตามธีม · ปุ่มรีเฟรช
+// แถบบนใช้ลากหน้าต่าง (CSS .in-app) · ปุ่มย่อ/ขยาย/ปิดเป็นของหน้าเว็บเอง (#winCtl) · ปุ่มรีเฟรช
 function setupAppWindow() {
   if (!window.appShell) return;
   document.documentElement.classList.add('in-app');
   const btn = $('#reloadBtn');
   btn.hidden = false;
   btn.addEventListener('click', () => window.appShell.reload());
-  const syncTheme = () => {
-    const t = document.documentElement.dataset.theme;
-    window.appShell.setTheme((t || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark');
+  const win = window.appShell.win;
+  if (!win) return;
+  $('#winMin').addEventListener('click', () => win.minimize());
+  $('#winMax').addEventListener('click', () => win.toggleMaximize());
+  $('#winClose').addEventListener('click', () => win.close());
+  const paint = (max) => {
+    document.documentElement.classList.toggle('maximized', max);
+    const label = max ? 'คืนขนาดหน้าต่าง' : 'ขยายหน้าต่าง';
+    $('#winMax').title = label;
+    $('#winMax').setAttribute('aria-label', label);
   };
-  new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  syncTheme();
+  win.onMaximized(paint);
+  // แสดงปุ่มก็ต่อเมื่อตัวโปรแกรมรองรับ (main.js รุ่นใหม่) — ถ้าตัวโปรแกรมยังเป็นรุ่นเก่าที่มีปุ่มของ Windows อยู่ จะไม่ซ้อนกัน
+  win.isMaximized().then((max) => { paint(max); $('#winCtl').hidden = false; }).catch(() => { /* รุ่นเก่า — ใช้ปุ่มของ Windows ต่อไป */ });
 }
 
 // ------------------------------------------------------------ อัปเดตโปรแกรม
@@ -488,6 +559,7 @@ async function checkUpdate() {
 
 // ------------------------------------------------------------ init
 keepPresence();
+vpnStart();
 setupSettingsUi();
 setupAppWindow();
 checkUpdate();

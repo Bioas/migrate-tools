@@ -1,5 +1,5 @@
 /* ===================================================================
-   Nipa Ops Console — โครงหน้า: Projects / ตั้งค่า / ตัวเลือกเครื่อง
+   Migration tools — โครงหน้า: Projects / ตั้งค่า / ตัวเลือกเครื่อง
    (ใช้ token จาก style.css)
    =================================================================== */
 
@@ -178,13 +178,16 @@ a.crumb:hover { color: var(--text); background: var(--surface); border-color: va
 .proj-env-errors { display: grid; gap: 8px; margin-bottom: 12px; }
 .proj-env-errors:empty { display: none; }
 
-/* ---------- สมาชิก ---------- */
+/* ---------- user ---------- */
 .mem-card { padding: 0; gap: 0; overflow: hidden; }
 .mem-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 18px 20px; border-bottom: 1px solid var(--line); }
 .mem-head h2 { font-size: 17px; font-weight: 650; }
 .mem-meta { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 .mem-note { padding: 10px 20px; font-size: 13px; border-bottom: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); }
 .mem-note.fail { color: var(--fail); background: var(--fail-soft); }
+.mem-note.warn { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--text-2); background: var(--warn-soft); }
+.mem-note.warn b { color: var(--warn); }
+.mem-note.warn .btn { margin-left: auto; text-decoration: none; }
 .mem-table-wrap { overflow: auto; }
 .mem-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .mem-table th { text-align: left; font: 600 12.5px var(--font); color: var(--muted); padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
@@ -194,7 +197,7 @@ a.crumb:hover { color: var(--text); background: var(--surface); border-color: va
 .mem-table td.mem-dom { color: var(--muted); font-size: 13px; }
 .mem-roles { display: flex; gap: 5px; flex-wrap: wrap; }
 .role-pill { font: 500 12px var(--mono); padding: 3px 8px; border-radius: 6px; background: var(--surface-3); color: var(--text-2); }
-.role-pill.owner { background: var(--accent-soft); color: var(--accent); }
+.role-pill.owner { background: color-mix(in srgb, var(--sys) 13%, transparent); color: var(--sys); }
 .role-pill.admin { background: var(--info-soft); color: var(--info); }
 .mem-group td.mem-user::before { content: "กลุ่ม · "; color: var(--muted); font-weight: 400; }
 .mem-cmd { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--term-bg); color: var(--term-text); font: 12.5px/1.6 var(--code); white-space: pre-wrap; word-break: break-all; }
@@ -339,7 +342,7 @@ button.role-pill:hover, button.role-pill.on { box-shadow: inset 0 0 0 1px curren
 .mem-history-head h2 { font-size: 15px; font-weight: 650; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* dialog เพิ่มสมาชิก */
+/* dialog เพิ่ม user */
 #dlg.dlg-wide { width: min(860px, calc(100vw - 24px)); }
 #dlg.dlg-wide { overflow: auto; }
 .dlg-alt { margin-right: auto; }
@@ -409,7 +412,7 @@ button.role-pill:hover, button.role-pill.on { box-shadow: inset 0 0 0 1px curren
 .zh-box { border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); padding: 12px 14px; display: grid; gap: 12px; }
 .zh-toggle { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .zh-toggle input { width: 16px; height: 16px; margin-top: 3px; accent-color: var(--accent); flex: none; padding: 0; }
-.zh-toggle span { display: grid; gap: 2px; }
+.zh-toggle > span { display: grid; gap: 2px; }
 .zh-toggle b { font-size: 13.5px; font-weight: 600; }
 .zh-toggle small { color: var(--muted); font-size: 12.5px; }
 .zh-toggle small a { color: var(--accent); }
@@ -504,7 +507,7 @@ button.role-pill:hover, button.role-pill.on { box-shadow: inset 0 0 0 1px curren
   background: var(--text-2); transition: transform .15s, background .15s;
 }
 .set-card .check-field input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
-.set-card .check-field input[type=checkbox]:checked::after { transform: translateX(16px); background: #fff; }
+.set-card .check-field input[type=checkbox]:checked::after { transform: translateX(16px); background: var(--accent-ink); }
 .set-card .zapi-actions .check-field { min-height: 40px; padding: 6px 12px; }
 
 /* แถบบันทึก */
@@ -519,3 +522,7 @@ button.role-pill:hover, button.role-pill.on { box-shadow: inset 0 0 0 1px curren
   .set-nav button { width: auto; flex: none; }
   .set-nav-text small { display: none; }
 }
+
+.cfg-io { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, #e5e7eb); display: grid; gap: 8px; }
+.cfg-io-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+

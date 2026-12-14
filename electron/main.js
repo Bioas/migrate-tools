@@ -73,13 +73,15 @@ async function openWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 640, show: false, title: APP_NAME,
     icon: path.join(__dirname, '..', 'public', 'app-icon.ico'),
-    backgroundColor: '#14161a',
-    titleBarStyle: 'hidden', // แถบหัวเป็นของหน้าเว็บ (.topbar) เหลือปุ่มย่อ/ขยาย/ปิดของ Windows วางทับมุมขวา
-    titleBarOverlay: { color: '#00000000', symbolColor: '#9aa0a6', height: 56 },
+    backgroundColor: '#d5d9e2',
+    frame: false, // ไม่มีแถบหัวของ Windows — แถบบนของหน้าเว็บ (.topbar) ใช้ลากหน้าต่าง และมีปุ่มย่อ/ขยาย/ปิดของตัวเอง (#winCtl)
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; });
+  const tellMaximized = (max) => { if (win && !win.isDestroyed()) win.webContents.send('app:win-maximized', max); };
+  win.on('maximize', () => tellMaximized(true));
+  win.on('unmaximize', () => tellMaximized(false));
 
   // หน้าต่างนี้แสดงได้เฉพาะหน้าของโปรแกรม — ลิงก์ภายนอกเปิดใน browser ปกติ
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -104,9 +106,14 @@ async function openWindow() {
 }
 
 ipcMain.on('app:reload', () => win && win.webContents.reload());
-ipcMain.on('app:theme', (_e, dark) => {
-  if (win && !win.isDestroyed()) win.setTitleBarOverlay({ color: '#00000000', symbolColor: dark ? '#9aa0a6' : '#5f6368', height: 56 });
+// ปุ่มหน้าต่างจากหน้าเว็บ — รับเฉพาะคำสั่งในรายการ และเฉพาะจากหน้าต่างหลัก
+ipcMain.on('app:win', (e, action) => {
+  if (!win || win.isDestroyed() || e.sender !== win.webContents) return;
+  if (action === 'minimize') win.minimize();
+  else if (action === 'toggle-maximize') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
+  else if (action === 'close') win.close();
 });
+ipcMain.handle('app:win-maximized', (e) => Boolean(win && !win.isDestroyed() && e.sender === win.webContents && win.isMaximized()));
 
 if (setupMode) {
   require('./installer').start(setupMode, { silent: flag('silent'), launch: flag('launch'), dir: value('dir'), log: value('log') });

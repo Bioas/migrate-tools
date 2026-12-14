@@ -1,5 +1,5 @@
 /* ===================================================================
-   Nipa Ops Console — Security Groups + เมนูหลัก (ใช้ token จาก style.css)
+   Migration tools — Security Groups + เมนูหลัก (ใช้ token จาก style.css)
    =================================================================== */
 [hidden] { display: none !important; }
 
@@ -15,7 +15,7 @@
 }
 .views a svg { width: 16px; height: 16px; }
 .views a:hover { color: var(--text); background: var(--surface-2); }
-.views a.on { background: var(--accent); color: #fff; }
+.views a.on { background: var(--accent); color: var(--accent-ink); }
 @media (max-width: 900px) { .views { order: 3; margin: 6px 0 0; width: 100%; } .views a { flex: 1; justify-content: center; } }
 
 /* ---------- layout ---------- */
@@ -174,6 +174,8 @@
 .gd-sub { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; font-size: 12.5px; font-weight: 600; color: var(--text-2); background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .gd-sub ~ .gd-sub { border-top: 1px solid var(--line); }
 .srv-scroll { max-height: 360px; overflow: auto; }
+/* rule ขาเข้า / ขาออก: สูงสุดราว 7 แถวต่อกล่อง เกินนั้นเลื่อนในกล่อง (แบบเดียวกับรายชื่อเครื่อง) */
+.rule-scroll { max-height: 300px; overflow: auto; }
 .srv-table thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
 .srv-table td.srv-name { font-weight: 600; min-width: 140px; word-break: normal; overflow-wrap: break-word; }
 .srv-table td, .srv-table th { white-space: nowrap; }
@@ -219,7 +221,7 @@
 }
 .rd-steps li::before { content: counter(st); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 600 11px var(--mono); background: var(--surface-3); }
 .rd-steps li.on { color: var(--text); font-weight: 600; }
-.rd-steps li.on::before { background: var(--accent); color: #fff; }
+.rd-steps li.on::before { background: var(--accent); color: var(--accent-ink); }
 .rd-steps li.done::before { content: "✓"; background: var(--ok); color: #04130b; }
 .rd-body { padding: 18px 20px; overflow: auto; display: grid; gap: 14px; align-content: start; }
 .rd-foot { display: flex; gap: 10px; align-items: center; padding: 14px 20px; border-top: 1px solid var(--line); background: var(--surface-2); }
@@ -238,6 +240,8 @@
 .rrow input, .rrow select { background: var(--surface); }
 @media (max-width: 640px) { .rrow-a, .rrow-b { grid-template-columns: minmax(0, 1fr); } }
 .add-row { justify-self: start; font-size: 13px; }
+.rd-row-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.rd-row-tools:not(:has(> :not([hidden]))) { display: none; } /* โหมดเลือกเครื่อง: ปุ่มซ่อนหมด ไม่ต้องเว้นที่ */
 
 /* plan */
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
@@ -328,7 +332,7 @@
 .pager-btns { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .pager-num { min-width: 34px; padding: 0 8px; background: transparent; color: var(--text-2); border: 1px solid transparent; }
 .pager-num:hover { border-color: var(--line); background: var(--surface-2); }
-.pager-num.on { background: var(--accent); color: #fff; }
+.pager-num.on { background: var(--accent); color: var(--accent-ink); }
 .pager-gap { color: var(--muted); padding: 0 4px; }
 
 /* ---------- อ่านสบายขึ้น ---------- */
@@ -339,3 +343,31 @@
 .rules th { font: 600 12px var(--font); text-transform: none; letter-spacing: 0; }
 .g-row td { padding-top: 14px; padding-bottom: 14px; }
 .pill.fail { font-weight: 500; }
+
+/* ---------- preset ของ Security Group (ผู้ใช้สร้างเอง) ---------- */
+.presets .chip-btn.preset-own { border-color: color-mix(in srgb, var(--sys) 35%, var(--line)); background: color-mix(in srgb, var(--sys) 9%, var(--surface-2)); color: var(--text); }
+.presets .chip-btn.preset-own:hover { border-color: var(--sys); }
+.preset-star { color: var(--sys); font-size: 11px; }
+.presets .chip-btn.preset-save { border-style: dashed; background: transparent; color: var(--text-2); }
+.presets .chip-btn.preset-save:hover { color: var(--text); border-color: var(--line-strong); }
+.preset-rows { display: grid; gap: 8px; }
+.preset-info { margin: -4px 0 0; color: var(--text-2); }
+.preset-info:empty { display: none; }
+.preset-list { display: grid; gap: 10px; }
+.preset-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+.preset-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.preset-main b { font-size: 14px; }
+.preset-rules { display: flex; flex-wrap: wrap; gap: 5px; }
+.preset-rule { font: 500 12px var(--mono); padding: 3px 8px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
+.preset-btns { display: flex; gap: 6px; flex: none; }
+.preset-btns .preset-del:hover { color: var(--fail); border-color: var(--fail); }
+.preset-empty { margin: 0; font-size: 13px; }
+.preset-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* ---------- หัวตาราง: ที่ไม่พอ ให้ตัวเลขสรุปด้านซ้ายขึ้นบรรทัดใหม่ — ช่องค้นหา / ปุ่มอยู่บรรทัดเดิมด้านขวาเสมอ ---------- */
+.sg-head { flex-wrap: nowrap; }
+.sg-title { flex: 1 1 auto; }
+.sg-tools { flex: none; }
+.sg-tools .search { width: clamp(200px, 26vw, 320px); }
+#sgMeta span { white-space: nowrap; } /* ขึ้นบรรทัดใหม่ทีละรายการ ไม่ตัดกลางข้อความ */
+@media (max-width: 640px) { .sg-head { flex-wrap: wrap; } }
