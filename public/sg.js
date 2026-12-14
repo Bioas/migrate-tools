@@ -1,7 +1,7 @@
 /* Security Groups — Nipa Cloud API
  * ES module — helper มาจาก core.js (ดู import ด้านล่าง), shell.js เรียก sgOpen
  */
-import { $, $$, ask, callout, copyBtn, fmtTime, h, icon, nipa, renderAudit, setBusy, shell, toast } from './core.js';
+import { $, $$, ask, callout, choose, copyBtn, fmtTime, h, icon, nipa, renderAudit, setBusy, shell, toast } from './core.js';
 import { disconnectProject, projectLost } from './shell.js';
 
 // ------------------------------------------------------------ state + api
@@ -300,9 +300,9 @@ function detailRow(g) {
             picked.length ? h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => openRemoveIds(picked.map((r) => r.id)) }, `ลบ ${picked.length} rule ที่เลือก`) : null,
             h('button', { type: 'button', class: 'btn btn-ghost btn-sm', disabled: canEdit ? null : true, onclick: () => openBuilder('add', [g.id]) }, '+ เพิ่ม rule'))),
         h('div', { class: 'gd-sub' }, h('span', { class: 'dir ingress' }, 'IN'), `Inbound (${inb.length})`),
-        h('div', { class: 'gd-table' }, ruleTable(g, inb, 'ไม่มี inbound rule — ไม่มี traffic ขาเข้าที่อนุญาต')),
+        h('div', { class: 'gd-table rule-scroll' }, ruleTable(g, inb, 'ไม่มี inbound rule — ไม่มี traffic ขาเข้าที่อนุญาต')),
         h('div', { class: 'gd-sub' }, h('span', { class: 'dir egress' }, 'OUT'), `Outbound (${outb.length})`),
-        h('div', { class: 'gd-table' }, ruleTable(g, outb, 'ไม่มี outbound rule — เครื่องออกไปข้างนอกไม่ได้'))),
+        h('div', { class: 'gd-table rule-scroll' }, ruleTable(g, outb, 'ไม่มี outbound rule — เครื่องออกไปข้างนอกไม่ได้'))),
       h('div', { class: 'gd-servers' },
         h('div', { class: 'gd-head' },
           h('b', {}, `เครื่องที่ใช้ group นี้ (${servers.length})`),
@@ -352,16 +352,36 @@ async function openCreateGroup() {
   if (!p) return;
   const name = h('input', { maxlength: '255', spellcheck: 'false', placeholder: 'เช่น web-servers', autocomplete: 'off' });
   const desc = h('input', { maxlength: '255', placeholder: 'ไม่บังคับ', autocomplete: 'off' });
+  const own = customPresets();
+  const presetSel = h('select', { 'aria-label': 'preset' },
+    h('option', { value: '' }, 'ไม่ใช้ — เพิ่ม rule เองทีหลัง'),
+    own.length ? h('optgroup', { label: 'preset ของฉัน' }, own.map((pr) => h('option', { value: `own:${pr.id}` }, pr.name))) : null,
+    h('optgroup', { label: 'ชุดสำเร็จรูป' }, PRESETS.map((pr, i) => h('option', { value: `std:${i}` }, pr.label))));
+  const presetOf = (v) => (v.startsWith('own:') ? own.find((pr) => pr.id === v.slice(4)) : v.startsWith('std:') ? PRESETS[Number(v.slice(4))] : null);
+  const presetInfo = h('p', { class: 'hint preset-info' });
+  let autoName = '';
+  presetSel.addEventListener('change', () => {
+    const pr = presetOf(presetSel.value);
+    presetInfo.textContent = pr ? `จะใส่ ${pr.rows.length} rule: ${pr.rows.map(presetRuleText).join(' · ')}` : '';
+    // ตั้งชื่อ group ให้จากชื่อ preset ถ้ายังไม่ได้พิมพ์เอง
+    if (!name.value.trim() || name.value === autoName) {
+      autoName = pr ? slugName(pr.name || pr.label) : '';
+      name.value = autoName;
+    }
+  });
   const ok = await ask({
     title: `สร้าง security group ใน ${p.name}`,
     body: [
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'เริ่มจาก preset'), presetSel),
+      presetInfo,
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'ชื่อ group'), name),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'คำอธิบาย'), desc),
-      h('p', { class: 'hint' }, 'group ใหม่จะมีแค่ rule ขาออก (อนุญาตทั้งหมด) — ขาเข้าถูกบล็อกจนกว่าจะเพิ่ม rule'),
+      h('p', { class: 'hint' }, 'group ใหม่มีแค่ rule ขาออก (อนุญาตทั้งหมด) — ถ้าเลือก preset จะเปิดหน้าเพิ่ม rule พร้อม port ของ preset ให้กรอก IP ต้นทางแล้วตรวจก่อนยืนยัน'),
     ],
     ok: 'สร้าง group',
   });
   if (!ok) return;
+  const chosen = presetOf(presetSel.value);
   const n = name.value.trim();
   if (!n) { toast('ยังไม่ได้ตั้งชื่อ group'); return; }
   try {
@@ -376,9 +396,95 @@ async function openCreateGroup() {
     loadAudit();
     const row = $(`tr.g-row[data-id="${d.group.id}"]`);
     if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (chosen) { openBuilder('add', [d.group.id]); applyPreset(chosen); }
   } catch (e) {
     toast(e.message);
   }
+}
+
+// ------------------------------------------------------------ preset ที่ผู้ใช้สร้างเอง (เก็บใน settings.sgPresets ที่ server)
+const customPresets = () => ((shell.settings && shell.settings.sgPresets) || []);
+const slugName = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+function presetRuleText(r) {
+  const proto = r.protocol === 'any' ? 'ALL' : r.protocol.toUpperCase();
+  const out = r.direction === 'egress';
+  return `${out ? 'OUT ' : ''}${proto}${r.ports ? ` ${r.ports}` : ''}${r.remotes ? ` ${out ? 'ไป' : 'จาก'} ${r.remotes}` : ''}`;
+}
+// แถวที่มีข้อมูลจริง (แถวว่างค่าเริ่มต้นไม่นับ)
+const rowFilled = (r) => Boolean(r.ports || r.protocol === 'icmp' || r.protocol === 'any' || r.remotes || r.description);
+
+async function savePresets(list) {
+  const res = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: { sgPresets: list } }) });
+  const d = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((d && d.error) || `HTTP ${res.status}`);
+  shell.settings = d.settings;
+  shell.system = d.system;
+  presetsChanged();
+}
+
+function presetsChanged() {
+  if ($('#presetList')) renderPresetSettings();
+  if (rdDlg.open && rd.mode === 'add') renderPresetChips();
+}
+
+/** สร้าง (preset = null) / แก้ไข preset — rows = แถวเริ่มต้นตอนสร้าง (เช่น จากหน้าเพิ่ม rule) · คืน true เมื่อบันทึกแล้ว */
+export async function openPresetEditor(preset = null, rows = null) {
+  const name = h('input', { maxlength: '60', placeholder: 'เช่น Hystax, Web server', autocomplete: 'off', spellcheck: 'false' });
+  name.value = preset ? preset.name : '';
+  const box = h('div', { class: 'preset-rows' });
+  const start = preset ? preset.rows : rows && rows.length ? rows : [{}];
+  start.forEach((r) => box.append(ruleRow(r, { remoteOptional: true })));
+  const err = h('div', { class: 'form-error', role: 'alert', hidden: true });
+  const body = [
+    h('label', { class: 'field' }, h('span', { class: 'label' }, 'ชื่อ preset'), name),
+    h('div', { class: 'field' }, h('span', { class: 'label' }, 'Rule'), box,
+      h('button', { type: 'button', class: 'text-btn add-row', onclick: () => box.append(ruleRow({}, { remoteOptional: true })) }, '+ เพิ่มแถว')),
+    h('p', { class: 'hint' }, '1 แถว = port เดียวหรือช่วงเดียว (เช่น 443 หรือ 10050-10051) · remote เว้นว่างได้ จะใช้ IP ที่กรอกตอนใช้ preset'),
+    err,
+  ];
+  for (;;) {
+    const r = await choose({ title: preset ? `แก้ไข preset · ${preset.name}` : 'สร้าง preset', body, ok: 'บันทึก preset', alt: preset ? 'ลบ preset' : null, wide: true, focus: name });
+    if (r === 'alt') {
+      if (await deletePreset(preset)) return true;
+      continue;
+    }
+    if (r !== 'ok') return false;
+    const data = { id: preset ? preset.id : undefined, name: name.value.trim(), rows: [...box.children].map((x) => x._get()).filter(rowFilled) };
+    const list = customPresets();
+    try {
+      await savePresets(preset ? list.map((p) => (p.id === preset.id ? data : p)) : [...list, data]);
+      toast(`บันทึก preset ${data.name} แล้ว`);
+      return true;
+    } catch (e) {
+      err.textContent = e.message;
+      err.hidden = false;
+    }
+  }
+}
+
+async function deletePreset(preset) {
+  if (!(await ask({ title: `ลบ preset ${preset.name}?`, body: 'ลบเฉพาะ preset — rule ที่ใส่ให้ group ไปแล้วยังอยู่เหมือนเดิม', ok: 'ลบ preset', danger: true }))) return false;
+  try {
+    await savePresets(customPresets().filter((p) => p.id !== preset.id));
+    toast(`ลบ preset ${preset.name} แล้ว`);
+    return true;
+  } catch (e) {
+    toast(e.message);
+    return false;
+  }
+}
+
+/** รายการ preset ในหน้าตั้งค่า (#presetList) */
+export function renderPresetSettings() {
+  const list = customPresets();
+  $('#presetList').replaceChildren(...(list.length ? list.map((pr) => h('div', { class: 'preset-item' },
+    h('div', { class: 'preset-main' },
+      h('b', {}, pr.name),
+      h('div', { class: 'preset-rules' }, pr.rows.map((r) => h('span', { class: 'preset-rule', title: r.description || null }, presetRuleText(r))))),
+    h('div', { class: 'preset-btns' },
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => openPresetEditor(pr) }, 'แก้ไข'),
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm preset-del', onclick: () => deletePreset(pr) }, 'ลบ'))))
+    : [h('p', { class: 'muted preset-empty' }, 'ยังไม่มี preset — กด "สร้าง preset" หรือกด "บันทึกเป็น preset" ในหน้าเพิ่ม rule')]));
 }
 
 async function deleteGroups(ids) {
@@ -450,14 +556,17 @@ function setStep(n) {
   });
 }
 
-function ruleRow(v = {}) {
+function ruleRow(v = {}, opts = {}) {
   const row = h('div', { class: 'rrow' });
   const dir = h('select', { 'aria-label': 'ทิศทาง' }, h('option', { value: 'ingress' }, 'IN ขาเข้า'), h('option', { value: 'egress' }, 'OUT ขาออก'));
   const proto = h('select', { 'aria-label': 'protocol' }, h('option', { value: 'tcp' }, 'TCP'), h('option', { value: 'udp' }, 'UDP'), h('option', { value: 'icmp' }, 'ICMP'), h('option', { value: 'any' }, 'ทุก protocol'));
   const ports = h('input', { placeholder: 'port เช่น 22 / 10050-10051', 'aria-label': 'port', class: 'mono-input' });
-  const remotes = h('input', { placeholder: 'IP/CIDR เช่น 10.0.0.5, 203.0.113.0/24', 'aria-label': 'remote', class: 'mono-input', spellcheck: 'false' });
+  const remotes = h('input', { placeholder: opts.remoteOptional ? 'IP/CIDR (ไม่บังคับ — กรอกตอนใช้)' : 'IP/CIDR เช่น 10.0.0.5, 203.0.113.0/24', 'aria-label': 'remote', class: 'mono-input', spellcheck: 'false' });
   const desc = h('input', { placeholder: 'คำอธิบาย (ไม่บังคับ)', 'aria-label': 'คำอธิบาย', maxlength: '255' });
-  const del = h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'ลบแถวนี้', onclick: () => { row.remove(); if (!$('#rdRows').children.length) $('#rdRows').append(ruleRow()); } }, icon('x'));
+  const del = h('button', {
+    type: 'button', class: 'icon-btn sm', 'aria-label': 'ลบแถวนี้',
+    onclick: () => { const box = row.parentElement; row.remove(); if (box && !box.children.length) box.append(ruleRow({}, opts)); },
+  }, icon('x'));
   dir.value = v.direction || 'ingress';
   proto.value = v.protocol || 'tcp';
   ports.value = v.ports || '';
@@ -481,9 +590,20 @@ function ruleRow(v = {}) {
 }
 
 function targetChips(ids) {
-  const groups = ids.map((id) => sg.byId.get(id)).filter(Boolean);
+  // ยังไม่ได้โหลดข้อมูลหน้า Security Groups (เปิดจากหน้าอื่น) — ใช้ชื่อ / จำนวนเครื่องที่หน้านั้นส่งมา
+  const hint = rd.hint || {};
+  const groups = ids.map((id) => sg.byId.get(id) || (hint[id] && { id, name: hint[id].name, usage: { servers: [] }, hintServers: hint[id].servers })).filter(Boolean);
   const servers = new Set();
   groups.forEach((g) => g.usage.servers.forEach((s) => servers.add(s.id)));
+  if (ids.some((id) => !sg.byId.get(id))) {
+    // ข้อมูลจากหน้าที่เปิดมา — ไม่รู้จำนวนเครื่องก็ไม่แสดง (ดีกว่าแสดง 0 ผิด ๆ) · plan จะบอกจำนวนจริงอีกครั้ง
+    const hinted = groups.reduce((n, g) => Math.max(n, g.hintServers || 0), 0);
+    return [
+      h('span', { class: 'rd-tlabel' }, `${groups.length} group:`),
+      ...groups.map((g) => h('span', { class: 'tchip' }, g.name)),
+      hinted ? h('span', { class: 'rd-tsrv' }, `ผูกกับ ${hinted} เครื่อง`) : null,
+    ].filter(Boolean);
+  }
   return [
     h('span', { class: 'rd-tlabel' }, `${groups.length} group:`),
     ...groups.slice(0, 12).map((g) => h('span', { class: 'tchip' }, g.name)),
@@ -494,7 +614,7 @@ function targetChips(ids) {
 
 // ส่วนของ step 1 ที่ใช้กับ rule เท่านั้น (ซ่อนตอนเลือกเครื่อง)
 function showRuleInputs(on) {
-  ['#rdRows', '#rdAddRow', '#rdRuleHint'].forEach((sel) => { $(sel).hidden = !on; });
+  ['#rdRows', '#rdAddRow', '#rdFillRemote', '#rdRuleHint'].forEach((sel) => { $(sel).hidden = !on; });
   $('#rdServers').hidden = on;
   $('#rdStep1Label').textContent = on ? 'กำหนด rule' : 'เลือกเครื่อง';
 }
@@ -507,9 +627,7 @@ function openBuilder(mode, groupIds) {
   $('#rdKicker').textContent = mode === 'add' ? 'เพิ่ม rule' : 'ลบ rule ที่ตรงกัน';
   $('#rdTitle').textContent = p ? p.name : '';
   $('#rdTargets').replaceChildren(...targetChips(groupIds));
-  $('#rdPresets').replaceChildren(h('span', { class: 'rd-tlabel' }, 'ชุดสำเร็จรูป:'), ...PRESETS.map((pr) => h('button', {
-    type: 'button', class: 'chip-btn', onclick: () => applyPreset(pr),
-  }, pr.label)));
+  renderPresetChips();
   $('#rdPresets').hidden = mode !== 'add';
   $('#rdRows').replaceChildren(ruleRow());
   $('#rdError').hidden = true;
@@ -648,6 +766,34 @@ function renderVmList() {
   $('#rdVmCount').textContent = `เลือก ${rd.portIds.size} IP · ${servers.size} / ${total} เครื่อง`;
 }
 
+function renderPresetChips() {
+  const own = customPresets();
+  $('#rdPresets').replaceChildren(
+    h('span', { class: 'rd-tlabel' }, 'ชุดสำเร็จรูป:'),
+    ...PRESETS.map((pr) => h('button', { type: 'button', class: 'chip-btn', onclick: () => applyPreset(pr) }, pr.label)),
+    ...own.map((pr) => h('button', {
+      type: 'button', class: 'chip-btn preset-own', title: pr.rows.map(presetRuleText).join('\n'), onclick: () => applyPreset(pr),
+    }, h('span', { class: 'preset-star', 'aria-hidden': 'true' }, '★'), pr.name)),
+    h('button', { type: 'button', class: 'chip-btn preset-save', title: 'เก็บ rule ที่กรอกไว้เป็น preset ไว้ใช้ครั้งหน้า', onclick: saveRowsAsPreset }, '+ บันทึกเป็น preset'));
+}
+
+// ใช้ preset หลายแถว: กรอก IP ต้นทางแถวเดียวแล้วกดปุ่มนี้ ไม่ต้องพิมพ์ซ้ำทุกแถว
+$('#rdFillRemote').addEventListener('click', () => {
+  const rows = [...$('#rdRows').children];
+  const src = rows.map((r) => r._get().remotes).find(Boolean);
+  if (!src) { toast('กรอก IP/CIDR ในแถวใดแถวหนึ่งก่อน'); return; }
+  let n = 0;
+  for (const r of rows) if (!r._remotes.value.trim()) { r._remotes.value = src; n++; }
+  toast(n ? `ใส่ ${src} ให้อีก ${n} แถว` : 'ทุกแถวมี IP แล้ว');
+});
+
+function saveRowsAsPreset() {
+  const rows = [...$('#rdRows').children].map((x) => x._get()).filter(rowFilled);
+  if (!rows.length) { toast('ยังไม่มี rule ให้บันทึก — กรอก port ก่อน'); return; }
+  openPresetEditor(null, rows);
+}
+
+// remote ของแถวใน preset (ถ้ามี) ใช้ก่อน ไม่งั้นใช้ IP ที่กรอกไว้ในแถวสุดท้าย
 function applyPreset(pr) {
   const rowsEl = $('#rdRows');
   const rows = [...rowsEl.children];
@@ -655,8 +801,26 @@ function applyPreset(pr) {
   const keepRemote = rows.length ? rows[rows.length - 1]._get().remotes : '';
   if (onlyEmpty) rows[0].remove();
   let last;
-  for (const r of pr.rows) { last = ruleRow({ ...r, remotes: keepRemote }); rowsEl.append(last); }
+  for (const r of pr.rows) { last = ruleRow({ ...r, remotes: r.remotes || keepRemote }); rowsEl.append(last); }
   last._remotes.focus();
+}
+
+/** แก้ rule ของ group จากหน้าอื่น (หน้า VM) — ใช้หน้าต่างเดียวกับหน้านี้ จึงตรวจ plan ก่อนยืนยันเหมือนเดิม
+ *  mode 'add' (ids = groupIds) | 'remove-ids' (ids = ruleIds) · onDone(applied) ถูกเรียกตอนปิดหน้าต่าง
+ *  hint = { [groupId]: { name, servers } } ข้อมูลที่หน้านั้นมีอยู่แล้ว — เปิดหน้าต่างได้ทันทีโดยไม่ต้องรอโหลดทุก group */
+export function editGroupRules(pid, mode, ids, onDone, hint = {}) {
+  sg.projects = shell.projects;
+  if (sg.active !== pid) {
+    Object.assign(sg, { active: pid, groups: [], byId: new Map(), servers: [], usageKnown: false, query: '', page: 0 });
+    sg.selected.clear();
+    sg.expanded.clear();
+    sg.pickedRules.clear();
+    $('#sgSearch').value = '';
+  }
+  rd.hint = hint;
+  rd.onDone = onDone || null;
+  if (mode === 'remove-ids') openRemoveIds(ids);
+  else openBuilder('add', ids);
 }
 
 function openRemoveIds(ruleIds) {
@@ -687,7 +851,7 @@ function renderFoot() {
       disabled: !canApply || (plan.requireTyped) ? true : null, onclick: applyPlanNow,
     }, plan && rd.mode === 'detach' ? (plan.counts.remove ? `ยืนยัน เอา group ออกจาก ${plan.affectedPorts ?? plan.affectedServers} IP (${plan.affectedServers} เครื่อง)` : 'ไม่มีอะไรต้องเปลี่ยน')
       : plan && rd.mode === 'attach' ? (plan.counts.add ? `ยืนยัน ใส่ group ให้ ${plan.affectedPorts ?? plan.affectedServers} IP (${plan.affectedServers} เครื่อง)` : 'ไม่มีอะไรต้องเปลี่ยน') : plan ? (plan.counts.add && plan.counts.remove ? `ยืนยัน เพิ่ม ${plan.counts.add} / ลบ ${plan.counts.remove}` : plan.counts.add ? `ยืนยัน เพิ่ม ${plan.counts.add} rule` : plan.counts.remove ? `ยืนยัน ลบ ${plan.counts.remove} rule` : 'ไม่มีอะไรต้องเปลี่ยน') : 'ยืนยัน');
-    foot.replaceChildren(close, h('span', { class: 'spacer' }), back, canApply ? apply : null);
+    foot.replaceChildren(...[close, h('span', { class: 'spacer' }), back, canApply ? apply : null].filter(Boolean)); // replaceChildren แปลง null เป็นข้อความ "null"
   } else {
     foot.replaceChildren(h('span', { class: 'spacer' }), h('button', { type: 'button', class: 'btn btn-primary', onclick: () => rdDlg.close() }, 'เสร็จ'));
   }
@@ -832,7 +996,13 @@ function renderResults(d) {
 }
 
 $('#rdClose').addEventListener('click', () => rdDlg.close());
-rdDlg.addEventListener('close', () => { if (rd.applied) loadGroups(); });
+rdDlg.addEventListener('close', () => {
+  if (rd.applied && sg.groups.length) loadGroups();
+  rd.hint = null;
+  const done = rd.onDone; // เปิดมาจากหน้าอื่น — บอกให้หน้านั้นโหลดข้อมูลใหม่
+  rd.onDone = null;
+  if (done) done(rd.applied);
+});
 rdDlg.addEventListener('cancel', (e) => { if (rd.busy) e.preventDefault(); });
 $('#rdAddRow').addEventListener('click', () => {
   const rows = $('#rdRows');
@@ -845,6 +1015,6 @@ $('#rdAddRow').addEventListener('click', () => {
 async function loadAudit() {
   let d;
   try { d = await nipa('GET', '/audit?limit=60'); } catch { return; }
-  // แสดงเฉพาะงาน security group (การเชื่อมต่อ / สมาชิก / VM แสดงที่หน้าของตัวเอง)
+  // แสดงเฉพาะงาน security group (การเชื่อมต่อ / user / VM แสดงที่หน้าของตัวเอง)
   renderAudit($('#auditList'), d.entries.filter((e) => e.action.startsWith('sg.') && e.projectId === sg.active).slice(0, 25));
 }

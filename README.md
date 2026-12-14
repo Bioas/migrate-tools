@@ -10,14 +10,14 @@
 
 ### ติดตั้งเป็นโปรแกรม (Windows — แนะนำ)
 
-ส่ง `NipaOpsConsole-Setup-<เวอร์ชัน>.exe` ไฟล์เดียวให้ทีม (ไม่ต้องมี Node.js) — ดับเบิลคลิก → หน้าการ์ดติดตั้ง (เลือกโฟลเดอร์ได้ → Install → Launch)
+ส่ง `MigrationTools-Setup-<เวอร์ชัน>.exe` ไฟล์เดียวให้ทีม (ไม่ต้องมี Node.js) — ดับเบิลคลิก → หน้าการ์ดติดตั้ง (เลือกโฟลเดอร์ได้ → Install → Launch)
 
-- ติดตั้งแบบ per-user ที่ `%LOCALAPPDATA%ProgramsNipa Ops Console` ไม่ต้องใช้สิทธิ์ admin · ทางลัด Start menu + Desktop · ถอนได้จาก Settings → Apps (หน้าการ์ดถอน มีตัวเลือกลบข้อมูลผู้ใช้)
+- ติดตั้งแบบ per-user ที่ `%LOCALAPPDATA%ProgramsMigration tools` ไม่ต้องใช้สิทธิ์ admin · ทางลัด Start menu + Desktop · ถอนได้จาก Settings → Apps (หน้าการ์ดถอน มีตัวเลือกลบข้อมูลผู้ใช้)
 - ตัวโปรแกรมเป็น **Electron** — หน้าต่างของตัวเอง ไม่ใช้เบราว์เซอร์ · **เปิดได้จากโปรแกรมเท่านั้น** (เบราว์เซอร์ทั่วไปที่เข้า `127.0.0.1` ได้ 403 — ดู `lib/app-only.js`)
 - ปิดหน้าต่างแล้ว server ปิดตามเอง (รอให้งานติดตั้งที่ค้างอยู่เสร็จก่อน) · เปิดซ้ำจะเด้งหน้าต่างเดิม
-- ข้อมูล (settings, token, audit, `server.log`) อยู่ที่ `%APPDATA%Nipa Ops Console` — ติดตั้งทับ/ถอนแล้วข้อมูลยังอยู่ · `.env` (`PORT`, `HOST`, `WEB_USER` ...) วางข้าง ๆ `NipaOpsConsole.exe`
+- ข้อมูล (settings, token, audit, `server.log`) อยู่ที่ `%APPDATA%Migration tools` — ติดตั้งทับ/ถอนแล้วข้อมูลยังอยู่ · `.env` (`PORT`, `HOST`, `WEB_USER` ...) วางข้าง ๆ `MigrationTools.exe`
 - อัปเดตในแอป: เช็ก GitHub Releases ของ `updateRepo` ใน package.json (ดู `lib/updater.js`) → ปุ่ม "มีเวอร์ชันใหม่" → โหลด Setup แล้วติดตั้งทับให้เอง
-- Setup รับ argument แบบเงียบ: `/VERYSILENT /DIR=<โฟลเดอร์> /launch=1 /LOG=<ไฟล์>` · ตัวถอน: `NipaOpsConsole.exe --uninstall [--silent]`
+- Setup รับ argument แบบเงียบ: `/VERYSILENT /DIR=<โฟลเดอร์> /launch=1 /LOG=<ไฟล์>` · ตัวถอน: `MigrationTools.exe --uninstall [--silent]`
 - ไฟล์ไม่ได้ sign — ครั้งแรก Windows SmartScreen อาจขึ้น "Windows protected your PC" → **More info → Run anyway** (หรือ sign ด้วย code-signing cert ขององค์กร)
 
 ### สร้าง Setup เอง (build)
@@ -26,7 +26,7 @@
 npm install
 cd node_moduleselectron; node install.js; cd ....   # ครั้งแรกครั้งเดียว: npm บล็อก install script จึงโหลด Electron เอง
 npm run build:app          # แพ็ก Electron เป็นโฟลเดอร์ distapp
-npm run build:installer    # ห่อเป็น distNipaOpsConsole-Setup-<เวอร์ชัน>.exe (ต้องมี Inno Setup 6: winget install JRSoftware.InnoSetup)
+npm run build:installer    # ห่อเป็น distMigrationTools-Setup-<เวอร์ชัน>.exe (ต้องมี Inno Setup 6: winget install JRSoftware.InnoSetup)
 ```
 
 - Inno Setup เป็นแค่ตัวห่อไฟล์เดียว — หน้าตาตัวติดตั้ง/ถอนอยู่ใน `electron/installer.js` + `electron/installer/` (โหมด `--installer` / `--uninstall` ของตัวแอปเอง)
@@ -88,20 +88,41 @@ Projects (หน้าแรก)  ──►  project ที่เลือก �
 - ค่าเฉพาะ project: Agent Server / ServerActive, Proxy server, SSH user, IP ที่ใช้ — เว้นว่าง = ใช้ค่ากลาง
 - ค่าระบบ (Nipa API URL, login หน้าเว็บ) แสดงอย่างเดียว แก้ด้วย env แล้ว start server ใหม่
 
-### สมาชิกของ project
+### สถานะ VPN
 
-แท็บ **สมาชิก** แสดงว่าใครมี role อะไรใน project พร้อม user ID (ดึงจาก Nipa API ด้วย credential ของ project) — ค้นหา (email / user id / role), กรองตาม role (คลิก role ในตารางก็ได้), ดาวน์โหลดรายชื่อเป็น CSV และดูประวัติการเปลี่ยนสมาชิกที่ทำผ่านเว็บ
+ชิปบนแถบบนบอกตลอดเวลาว่าเครื่องที่รันโปรแกรมต่อ VPN แล้วหรือยัง (คลิกดูรายละเอียด + กด "ตรวจใหม่")
 
-การเปลี่ยนสมาชิกทำผ่านเครื่อง admin แบบเดียวกับที่ทำด้วยมือ: SSH → `source openrc` → `openstack role add|remove --user <user-id> --project <project-id> <role>`
+- ตัดสินจาก **ไปถึงปลายทางได้ไหม** — ลองต่อ TCP ไปยังเครื่อง admin / Zabbix API / Nipa API ตามที่ตั้งค่าไว้ (host มาจากค่าตั้งค่าเท่านั้น ไม่รับจากเบราว์เซอร์)
+  การเจอ adapter VPN ในเครื่อง (Fortinet, OpenVPN, WireGuard ฯลฯ) เป็นข้อมูลเสริมไว้แยก "ยังไม่ได้ต่อ VPN" ออกจาก "ต่อแล้วแต่ไปไม่ถึง"
+- ปลายทางเป็น IP วงภายใน (10.x / 172.16–31.x / 192.168.x / 100.64.x) หรือชื่อที่ resolve ไม่ได้ = **ต้องใช้ VPN** · IP สาธารณะ (เช่น Nipa Cloud API) = ไม่ต้อง
+- สถานะ: เขียว = ไปถึงครบ · เหลือง = เจอ VPN แต่ไปถึงไม่ครบ · แดง = ยังไม่ได้ต่อ · เทา = ไม่มีปลายทางภายในให้ตรวจ
 
-- **เพิ่มสมาชิก** ได้ครั้งละหลายคน (สูงสุด 30) และหลาย role — วาง email ทีละบรรทัด คั่นด้วย `,` `;` หรือ `ชื่อ <email>` จาก Outlook / Teams ก็ได้ · พิมพ์บางส่วน (เช่น `nan`) จะแนะนำ user ที่มีในระบบ จากรายชื่อทั้ง domain (`openstack user list` บนเครื่อง admin, cache 10 นาที — ถ้าดึงไม่ได้จะแนะนำจากสมาชิก project นี้แทน) ระบบตรวจทุกคนก่อน (ไม่พบบัญชี / มี role ครบแล้ว / บัญชีถูกปิด) แล้วเพิ่มเฉพาะคนที่พร้อม แสดงผลรายคน และกด "แก้ไขแล้วลองใหม่" กับคนที่ไม่สำเร็จได้
+| หน้า | ฟังก์ชัน | ต้องใช้ VPN เมื่อ |
+|---|---|---|
+| Projects · VM · Security Groups | เชื่อมต่อ project, จัดการ VM / SG, ดูรายชื่อ user | ไม่ต้อง (ใช้ Nipa Cloud API สาธารณะ) |
+| User | เพิ่ม / แก้ role / เอา user ออก | เสมอ ถ้าเครื่อง admin เป็น IP ภายใน |
+| Zabbix | ทดสอบการเชื่อมต่อ / ติดตั้งผ่าน SSH | IP ของเครื่องเป็น IP ภายใน (ดูจาก host ที่เลือก หรือค่า "IP ที่ใช้ SSH") |
+| Zabbix | ดูสถานะ monitor / สร้าง host ใน Zabbix | Zabbix API URL เป็นวงภายใน |
+| ตั้งค่า | ทดสอบเครื่อง admin / Zabbix API | ตามปลายทางที่กรอก |
+
+- หน้าที่มีฟังก์ชันต้องใช้ VPN แต่ยังไปไม่ถึงจะมีแถบเตือนใต้แถบบน · ปุ่มที่เกี่ยวข้องมีป้าย **VPN** และถามก่อนกดเมื่อยังไม่พร้อม (กด "ทำต่อ" ได้เสมอ เพราะผลตรวจอาจคลาดเคลื่อน)
+- ตรวจซ้ำอัตโนมัติทุก 20 วินาที (ถ้ายังไม่ครบทุก 8 วินาที) · API: `GET /api/vpn` (`?refresh=1` = ตรวจใหม่)
+- เพิ่มฟังก์ชันที่ต้องใช้ VPN: เพิ่มใน `FUNCTIONS` ของ `lib/vpn.js` แล้วใส่ `data-vpn="<id>"` ที่ปุ่มใน `index.html`
+
+### User ของ project
+
+แท็บ **User** แสดงว่าใครมี role อะไรใน project พร้อม user ID (ดึงจาก Nipa API ด้วย credential ของ project) — ค้นหา (email / user id / role), กรองตาม role (คลิก role ในตารางก็ได้), ดาวน์โหลดรายชื่อเป็น CSV และดูประวัติการเปลี่ยน user ที่ทำผ่านเว็บ
+
+การเปลี่ยน user ทำผ่านเครื่อง admin แบบเดียวกับที่ทำด้วยมือ: SSH → `source openrc` → `openstack role add|remove --user<user-id> --project <project-id> <role>`
+
+- **เพิ่ม user** ได้ครั้งละหลายคน (สูงสุด 30) และหลาย role — วาง email ทีละบรรทัด คั่นด้วย `,` `;` หรือ `ชื่อ <email>` จาก Outlook / Teams ก็ได้ · พิมพ์บางส่วน (เช่น `nan`) จะแนะนำ user ที่มีในระบบ จากรายชื่อทั้ง domain (`openstack user list` บนเครื่อง admin, cache 10 นาที — ถ้าดึงไม่ได้จะแนะนำจาก user project นี้แทน) ระบบตรวจทุกคนก่อน (ไม่พบบัญชี / มี role ครบแล้ว / บัญชีถูกปิด) แล้วเพิ่มเฉพาะคนที่พร้อม แสดงผลรายคน และกด "แก้ไขแล้วลองใหม่" กับคนที่ไม่สำเร็จได้
 - **แก้ role** / **เอาออก** (ถอนทุก role) รายคน — แสดงคำสั่งให้ยืนยันก่อนรัน · ถอน role ของ user ที่เว็บใช้เชื่อมต่อ project ไม่ได้ และต้องเหลือ project_owner อย่างน้อย 1 คน
 - **เพิ่มให้ project อื่น** — ระบุ project ID หรือชื่อ ไม่ต้องเชื่อมต่อ project นั้นในเว็บ
 - ตั้งค่าที่หน้าตั้งค่า → **เครื่อง admin**: host, port, SSH user, path ของ openrc และ SSH password (เก็บใน `data/secrets.json` ไม่ส่งกลับไปที่เบราว์เซอร์)
 - credential admin ใน openrc ไม่ออกจากเครื่อง admin · เว็บรันได้เฉพาะ `openstack token issue` / `project show` / `user list` / `user show` / `role assignment list` / `role add` / `role remove` ที่สร้างเอง (ทุก argument ถูก quote, email / role ถูกตรวจรูปแบบ)
 - จำ host key ของเครื่อง admin ตั้งแต่เชื่อมต่อครั้งแรก — ถ้าเปลี่ยนจะไม่ยอมเชื่อมต่อ (ล้างได้จากหน้าตั้งค่า, เปลี่ยน host/port จะล้างให้เอง)
 - หลังรันจะอ่าน role ซ้ำเพื่อยืนยันผลทุกครั้ง + บันทึก audit (`member.add` / `member.roles` / `member.remove`)
-- ⚠ ใครที่เปิดเว็บได้ก็แก้สมาชิกได้ — ถ้าเปิดให้เครื่องอื่นเข้า ควรตั้ง `WEB_USER` / `WEB_PASS`
+- ⚠ ใครที่เปิดเว็บได้ก็แก้ user ได้ — ถ้าเปิดให้เครื่องอื่นเข้า ควรตั้ง `WEB_USER` / `WEB_PASS`
 
 ### เครื่องไหนมี Zabbix แล้ว
 
@@ -182,6 +203,12 @@ Windows image ของ Nipa ไม่ได้เปิด SSH หรือ Win
    - กดที่ group เพื่อดู rule ทั้งหมดและรายชื่อเครื่องที่ใช้ group นั้น
 3. **เพิ่ม rule**: ติ๊กเลือกหลาย group แล้วกด "เพิ่ม rule" หรือกด "+ เพิ่ม rule" ในแต่ละ group มีชุดสำเร็จรูป
    (Zabbix agent, SSH, HTTP/HTTPS ฯลฯ) และช่อง remote ใส่ได้หลาย IP/CIDR
+   - **preset ของตัวเอง** (ป้าย ★): สร้าง / แก้ / ลบได้ที่ ตั้งค่า → "Preset ของ Security Group" หรือกด "+ บันทึกเป็น preset" ในหน้าเพิ่ม rule
+     เก็บใน `data/settings.json` (ไปกับไฟล์ config ที่ดาวน์โหลด/อัปโหลดด้วย) · 1 แถว = port เดียวหรือช่วงเดียว · remote เว้นว่างได้ จะใช้ IP ที่กรอกตอนใช้
+   - มี preset ตั้งต้น **Hystax** ตาม security group ที่ใช้อยู่จริงบน Nipa Cloud (TCP / 0.0.0.0/0 ทั้งหมด): ขาเข้า 4443, 12201, 30080-30082, 3260, 15000, 443, 80
+     ขาออก 443, 80, 3260, 8774, 5000, 9696 — แก้หรือลบได้ · group ใหม่มี rule ขาออก "อนุญาตทั้งหมด" ติดมาด้วย ถ้าต้องการให้ขาออกเหลือเฉพาะในชุดนี้ให้ลบ 2 rule นั้นออก
+   - **สร้าง group จาก preset**: ตอนกด "สร้าง group" เลือก preset ได้ — สร้างเสร็จจะเปิดหน้าเพิ่ม rule พร้อม port ของ preset
+     กรอก IP ต้นทางแถวเดียวแล้วกด "ใช้ IP เดียวกันทุกแถว" จากนั้นตรวจ plan แล้วยืนยันตามปกติ
 4. **ลบ rule**: ติ๊ก rule ในหน้ารายละเอียดของ group หรือเลือกหลาย group แล้วกด "ลบ rule ที่ตรงกัน"
    **ใส่ / เอา group ออกจากเครื่อง** ("+ เพิ่มเครื่อง" / "− เอาเครื่องออก"): เลือกเป็นราย IP — เครื่องที่มีหลาย IP (หลาย NIC) จะแยกเป็นแถวย่อยต่อ IP
    พร้อมชื่อ network, public IP และ group ปัจจุบันของ IP นั้น ติ๊กหัวข้อเครื่องเพื่อเลือกทุก IP ของเครื่อง
@@ -230,11 +257,12 @@ Windows image ของ Nipa ไม่ได้เปิด SSH หรือ Win
 |---|---|
 | `shell.js` | จุดเริ่ม (`<script type="module" src="shell.js">`) — router, หน้า Projects, ตั้งค่า, import ทุกหน้า |
 | `core.js` | ของกลาง: `$` / `h` / dialog / toast / `nipa()` / audit / เมนู ⋯ / state `shell` — **ห้าม import จากไฟล์อื่น** |
-| `app.js` · `sg.js` · `members.js` · `vms.js` | หน้า Zabbix · Security Groups · สมาชิก · VM — import จาก `core.js` (และ `projectLost` จาก `shell.js`) |
+| `app.js` · `sg.js` · `members.js` · `vms.js` | หน้า Zabbix · Security Groups · User · VM — import จาก `core.js` (และ `projectLost` จาก `shell.js`) |
+| `vpn.js` | ชิปสถานะ VPN บนแถบบน + แถบเตือน + ป้าย VPN บนปุ่ม (`data-vpn`) — ข้อมูลจาก `GET /api/vpn` (`lib/vpn.js`) |
 
 ก่อนส่งงานให้รัน `npm run check` (ต้อง `npm install` ก่อน — ใช้ `acorn` ที่เป็น devDependency) ตรวจ:
 - ใช้ชื่อที่ไม่ได้ประกาศ / import (ลืม import), import ชื่อที่ไม่มีใน export, syntax ผิด
-- **id ของ element ซ้ำกัน** ระหว่าง `index.html` กับ id ที่สร้างใน JS — DOM id ยังเป็น global เสมอ ให้ใส่ prefix ตามหน้า (เช่น `vm…` / `vx…` หน้า VM, `mem…` หน้าสมาชิก, `sg…` หน้า SG, `rd…` dialog ของ SG)
+- **id ของ element ซ้ำกัน** ระหว่าง `index.html` กับ id ที่สร้างใน JS — DOM id ยังเป็น global เสมอ ให้ใส่ prefix ตามหน้า (เช่น `vm…` / `vx…` หน้า VM, `mem…` หน้า User, `sg…` หน้า SG, `rd…` dialog ของ SG)
 - ไฟล์ JS ที่ไม่ถูก import จาก `shell.js` (จะไม่ถูกโหลด) และ `<script>` ที่ไม่ใช่ module
 
 ## ข้อจำกัด / ข้อควรรู้
