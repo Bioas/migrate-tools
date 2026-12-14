@@ -158,7 +158,7 @@ export async function nipa(method, url, body) {
 // ------------------------------------------------------------ audit
 const AUDIT_LABEL = {
   connect: 'เชื่อมต่อ', 'sg.add': 'เพิ่ม rule', 'sg.remove-match': 'ลบ rule (ตรงกัน)', 'sg.remove-ids': 'ลบ rule', 'sg.attach': 'ใส่ group ให้เครื่อง', 'sg.detach': 'เอา group ออกจากเครื่อง', 'sg.create': 'สร้าง group', 'sg.delete': 'ลบ group',
-  'member.add': 'เพิ่มสมาชิก', 'member.roles': 'แก้ role สมาชิก', 'member.remove': 'เอาสมาชิกออก',
+  'member.add': 'เพิ่ม user', 'member.roles': 'แก้ role ของ user', 'member.remove': 'เอา user ออก',
   'vm.start': 'เปิดเครื่อง', 'vm.stop': 'ปิดเครื่อง', 'vm.reboot': 'รีบูต', 'vm.shelve': 'พักเครื่อง', 'vm.unshelve': 'เลิกพักเครื่อง',
   'vm.lock': 'ล็อกเครื่อง', 'vm.unlock': 'ปลดล็อกเครื่อง', 'vm.rename': 'แก้ชื่อ / คำอธิบาย', 'vm.resize': 'เปลี่ยน spec',
   'vm.confirm-resize': 'ยืนยัน spec ใหม่', 'vm.revert-resize': 'ย้อน spec กลับ', 'vm.console': 'เปิด console',
