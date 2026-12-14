@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /*
- * แพ็กโปรแกรม (Electron) เป็นโฟลเดอร์พร้อมรัน — dist/app/NipaOpsConsole.exe + resources/app.asar
+ * แพ็กโปรแกรม (Electron) เป็นโฟลเดอร์พร้อมรัน — dist/app/MigrationTools.exe + resources/app.asar
  *   npm run build:app
  * โฟลเดอร์นี้คือสิ่งที่ตัวติดตั้ง (build/build-installer.js) บีบเป็น payload ลงไปในเครื่องผู้ใช้
  * ต้องรัน `cd node_modules/electron && node install.js` หนึ่งครั้งก่อน ถ้า npm บล็อก install script (ดาวน์โหลด Electron)
@@ -27,8 +27,8 @@ async function main() {
   const [dir] = await packager({
     dir: ROOT,
     out: path.join(ROOT, 'dist', '.pkg'),
-    name: 'Nipa Ops Console',
-    executableName: 'NipaOpsConsole',
+    name: 'Migration tools',
+    executableName: 'MigrationTools',
     platform: 'win32',
     arch: 'x64',
     icon: path.join(ROOT, 'public', 'app-icon.ico'),
@@ -39,10 +39,10 @@ async function main() {
     ignore: IGNORE,
     win32metadata: {
       CompanyName: '',
-      FileDescription: 'Nipa Ops Console',
-      ProductName: 'Nipa Ops Console',
-      InternalName: 'NipaOpsConsole',
-      OriginalFilename: 'NipaOpsConsole.exe',
+      FileDescription: 'Migration tools',
+      ProductName: 'Migration tools',
+      InternalName: 'MigrationTools',
+      OriginalFilename: 'MigrationTools.exe',
     },
   });
   fs.mkdirSync(path.dirname(OUT), { recursive: true });

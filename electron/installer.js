@@ -2,14 +2,14 @@
 /*
  * โหมดติดตั้ง / ถอนการติดตั้ง ของตัวแอปเอง (เรียกจาก main.js)
  *
- *   NipaOpsConsole.exe --installer [--silent] [--launch] [--dir=<โฟลเดอร์>] [--log=<ไฟล์>]
+ *   MigrationTools.exe --installer [--silent] [--launch] [--dir=<โฟลเดอร์>] [--log=<ไฟล์>]
  *       ตัวติดตั้งรันจากโฟลเดอร์แอปที่แตกไว้ (Setup.exe แตกลง temp) → คัดลอกตัวเองไปที่ปลายทาง
  *       แล้วลงทะเบียน Add/Remove Programs + ทางลัด Start Menu / Desktop
- *   NipaOpsConsole.exe --uninstall [--silent]
+ *   MigrationTools.exe --uninstall [--silent]
  *       รันจากโฟลเดอร์ที่ติดตั้ง (Add/Remove Programs เรียกคำสั่งนี้) → ปิดแอป ลบไฟล์ ทางลัด และ registry
  *
  * ไม่มีสิทธิ์ admin ก็ติดตั้งได้ (ปลายทางเริ่มต้นอยู่ใน %LOCALAPPDATA%\Programs) — .env วางข้าง .exe แก้ไขได้
- * ข้อมูลผู้ใช้ (%APPDATA%\Nipa Ops Console) และ .env ไม่ถูกลบตอนติดตั้งทับ / ถอน (เว้นแต่เลือกลบข้อมูลตอนถอน)
+ * ข้อมูลผู้ใช้ (%APPDATA%\Migration tools) และ .env ไม่ถูกลบตอนติดตั้งทับ / ถอน (เว้นแต่เลือกลบข้อมูลตอนถอน)
  */
 const path = require('path');
 const fs = require('fs');
@@ -19,13 +19,17 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 
 process.noAsar = true; // คัดลอก resources\app.asar เป็นไฟล์ธรรมดา ไม่ให้ Electron มองเป็นโฟลเดอร์
 
-const PRODUCT = 'Nipa Ops Console';
-const FOLDER = 'Nipa Ops Console';
-const EXE = 'NipaOpsConsole.exe';
+const PRODUCT = 'Migration tools';
+const FOLDER = 'Migration tools';
+const EXE = 'MigrationTools.exe';
 const REG_ROOT = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
-const UNINSTALL_KEY = `${REG_ROOT}\\NipaOpsConsole`;
+const UNINSTALL_KEY = `${REG_ROOT}\\MigrationTools`;
 const OLD_INNO_KEY = `${REG_ROOT}\\{6C1D2B7E-4F3A-4E0B-9A55-2D7B0C8E41A3}_is1`; // ตัวติดตั้งรุ่นเก่า (Inno Setup)
 const SOURCE = path.dirname(process.execPath);
+// รุ่นก่อนเปลี่ยนชื่อเป็น Migration tools ลงทะเบียนไว้ด้วยชื่อ Nipa Ops Console — ติดตั้งใหม่แล้วเก็บของเก่าทิ้ง
+const LEGACY_PRODUCT = 'Nipa Ops Console';
+const LEGACY_EXE = 'NipaOpsConsole.exe';
+const LEGACY_KEY = `${REG_ROOT}\\NipaOpsConsole`;
 
 let logFile = '';
 const log = (msg) => {
@@ -81,8 +85,28 @@ async function stopRunning(dir) {
   );
 }
 
-const startMenuLink = () => path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${PRODUCT}.lnk`);
-const desktopLink = () => path.join(app.getPath('desktop'), `${PRODUCT}.lnk`);
+const startMenuLink = (name = PRODUCT) => path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${name}.lnk`);
+const desktopLink = (name = PRODUCT) => path.join(app.getPath('desktop'), `${name}.lnk`);
+
+/** ลบการติดตั้งรุ่นเก่าที่ใช้ชื่อ Nipa Ops Console (โฟลเดอร์ ทางลัด registry) — ย้าย .env มาให้ถ้าที่ใหม่ยังไม่มี */
+async function removeLegacy(target) {
+  const r = await run('reg', ['query', LEGACY_KEY, '/v', 'InstallLocation']);
+  if (!r.ok) return;
+  const m = /InstallLocation\s+REG_SZ\s+(.+)/.exec(r.out);
+  const old = m ? m[1].trim() : '';
+  // ลบเฉพาะโฟลเดอร์ที่หน้าตาเป็นของเราจริง (ชื่อโฟลเดอร์ + มี exe เดิม) ไม่เชื่อค่าใน registry อย่างเดียว
+  if (old && path.basename(old).toLowerCase() === LEGACY_PRODUCT.toLowerCase()
+      && path.resolve(old).toLowerCase() !== path.resolve(target).toLowerCase() && fs.existsSync(path.join(old, LEGACY_EXE))) {
+    log(`remove legacy install ${old}`);
+    await stopRunning(old);
+    const env = path.join(old, '.env');
+    if (fs.existsSync(env) && !fs.existsSync(path.join(target, '.env'))) fs.copyFileSync(env, path.join(target, '.env'));
+    fs.rmSync(old, { recursive: true, force: true });
+  }
+  fs.rmSync(startMenuLink(LEGACY_PRODUCT), { force: true });
+  fs.rmSync(desktopLink(LEGACY_PRODUCT), { force: true });
+  await run('reg', ['delete', LEGACY_KEY, '/f']);
+}
 
 async function doInstall(opts, progress) {
   const target = resolveTarget(opts.dir || (await installedLocation()) || defaultDir());
@@ -132,6 +156,7 @@ async function doInstall(opts, progress) {
   ];
   for (const [name, type, data] of values) await run('reg', ['add', UNINSTALL_KEY, '/v', name, '/t', type, '/d', data, '/f']);
   await run('reg', ['delete', OLD_INNO_KEY, '/f']); // เคยติดตั้งด้วยตัวติดตั้งรุ่นเก่า — ใช้รายการใหม่แทน
+  await removeLegacy(target);
 
   progress(100, 'Done');
   log('install done');

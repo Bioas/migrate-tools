@@ -1,7 +1,7 @@
-; Nipa Ops Console — Setup.exe (ไฟล์เดียว)
+; Migration tools — Setup.exe (ไฟล์เดียว)
 ;
 ; Inno Setup ใช้เป็นแค่ตัวห่อ: แตก payload (โฟลเดอร์แอปทั้งชุด) ลง temp แล้วเปิดตัวติดตั้งของแอปเอง
-; (NipaOpsConsole.exe --installer → หน้าการ์ดแบบ M HUB, electron/installer.js) แล้วจบโดยไม่แสดง wizard ของ Inno
+; (MigrationTools.exe --installer → หน้าการ์ดแบบ M HUB, electron/installer.js) แล้วจบโดยไม่แสดง wizard ของ Inno
 ; argument ของ Inno ที่ระบบอัปเดตในแอปใช้ยังใช้ได้: /VERYSILENT → --silent, /launch=1 → --launch, /DIR= /LOG=
 ;
 ; build: npm run build:app && npm run build:installer  (build-installer.js สร้าง dist\payload.tar ให้ก่อน)
@@ -11,13 +11,13 @@
 
 [Setup]
 AppId={{9F0E7B2A-6A31-4C8D-8E54-1B7C5D2A90F4}
-AppName=Nipa Ops Console
+AppName=Migration tools
 AppVersion={#AppVersion}
 CreateAppDir=no
 Uninstallable=no
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=NipaOpsConsole-Setup-{#AppVersion}
+OutputBaseFilename=MigrationTools-Setup-{#AppVersion}
 SetupIconFile=..\public\app-icon.ico
 Compression=lzma2/max
 SolidCompression=yes
@@ -52,6 +52,6 @@ begin
   Value := ExpandConstant('{param:log|}');
   if Value <> '' then Args := Args + ' "--log=' + Value + '.app.log"'; // Inno เขียน /LOG ไฟล์เดิมอยู่ — ของตัวติดตั้งแยกไฟล์
 
-  if not Exec(Dir + '\NipaOpsConsole.exe', Args, Dir, SW_SHOWNORMAL, ewWaitUntilTerminated, Code) then
+  if not Exec(Dir + '\MigrationTools.exe', Args, Dir, SW_SHOWNORMAL, ewWaitUntilTerminated, Code) then
     MsgBox('Could not start the installer.', mbError, MB_OK);
 end;

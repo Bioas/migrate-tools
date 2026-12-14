@@ -5,7 +5,7 @@
 # configures Server / ServerActive / Hostname. Optionally adds a Windows
 # Firewall rule so the Zabbix server can reach TCP 10050.
 #
-# The values in the "values" block below are filled in by the Nipa Ops Console
+# The values in the "values" block below are filled in by the Migration tools
 # (Zabbix -> pick a Windows instance -> copy the script). You can also edit
 # them by hand and run the file.
 #
