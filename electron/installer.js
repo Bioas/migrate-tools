@@ -88,24 +88,58 @@ async function stopRunning(dir) {
 const startMenuLink = (name = PRODUCT) => path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${name}.lnk`);
 const desktopLink = (name = PRODUCT) => path.join(app.getPath('desktop'), `${name}.lnk`);
 
-/** ลบการติดตั้งรุ่นเก่าที่ใช้ชื่อ Nipa Ops Console (โฟลเดอร์ ทางลัด registry) — ย้าย .env มาให้ถ้าที่ใหม่ยังไม่มี */
+/**
+ * ลบโฟลเดอร์หลังเราปิดตัว (ลองซ้ำจนลบได้) — ใช้เมื่อโปรเซสอื่นยังถือโฟลเดอร์นั้นเป็น working directory อยู่
+ * เช่น Setup ที่แอปเก่าเปิดมา (รุ่น 1.0.1 ไม่ได้ตั้ง cwd ให้ Setup)
+ */
+function deleteLater(dir) {
+  const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  const script = [
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    `Wait-Process -Id ${process.pid} -Timeout 30`,
+    `$d = ${q(dir)}`,
+    'for ($i = 0; $i -lt 60; $i++) { if (-not (Test-Path -LiteralPath $d)) { break }; Remove-Item -LiteralPath $d -Recurse -Force; Start-Sleep -Seconds 1 }',
+    'Remove-Item -LiteralPath $PSCommandPath -Force',
+  ].join('\r\n');
+  const file = path.join(os.tmpdir(), `nipa-cleanup-${process.pid}.ps1`);
+  fs.writeFileSync(file, script, 'utf8');
+  // cmd start: PowerShell ที่ spawn ตรง ๆ ตายพร้อมแอปที่ปิดตัว (ดู doUninstall)
+  spawn('cmd.exe', ['/c', 'start', '""', '/b', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', file], { stdio: 'ignore', windowsHide: true }).unref();
+}
+
+/**
+ * ลบการติดตั้งรุ่นเก่าที่ใช้ชื่อ Nipa Ops Console (โฟลเดอร์ ทางลัด registry) — ย้าย .env มาให้ถ้าที่ใหม่ยังไม่มี
+ * เป็นแค่การเก็บกวาด: ตอนนี้โปรแกรมใหม่ติดตั้งเสร็จแล้ว พังตรงไหนต้องไม่ทำให้การติดตั้งล้ม (ไม่งั้นแอปไม่ถูกเปิดใหม่)
+ * — บันทึก log แล้วไปต่อ
+ */
 async function removeLegacy(target) {
-  const r = await run('reg', ['query', LEGACY_KEY, '/v', 'InstallLocation']);
-  if (!r.ok) return;
-  const m = /InstallLocation\s+REG_SZ\s+(.+)/.exec(r.out);
-  const old = m ? m[1].trim() : '';
-  // ลบเฉพาะโฟลเดอร์ที่หน้าตาเป็นของเราจริง (ชื่อโฟลเดอร์ + มี exe เดิม) ไม่เชื่อค่าใน registry อย่างเดียว
-  if (old && path.basename(old).toLowerCase() === LEGACY_PRODUCT.toLowerCase()
-      && path.resolve(old).toLowerCase() !== path.resolve(target).toLowerCase() && fs.existsSync(path.join(old, LEGACY_EXE))) {
-    log(`remove legacy install ${old}`);
-    await stopRunning(old);
-    const env = path.join(old, '.env');
-    if (fs.existsSync(env) && !fs.existsSync(path.join(target, '.env'))) fs.copyFileSync(env, path.join(target, '.env'));
-    fs.rmSync(old, { recursive: true, force: true });
+  try {
+    const r = await run('reg', ['query', LEGACY_KEY, '/v', 'InstallLocation']);
+    if (!r.ok) return;
+    const m = /InstallLocation\s+REG_SZ\s+(.+)/.exec(r.out);
+    const old = m ? m[1].trim() : '';
+    // ลบเฉพาะโฟลเดอร์ที่หน้าตาเป็นของเราจริง (ชื่อโฟลเดอร์ + มี exe เดิม) ไม่เชื่อค่าใน registry อย่างเดียว
+    const isOurs = old && path.basename(old).toLowerCase() === LEGACY_PRODUCT.toLowerCase()
+      && path.resolve(old).toLowerCase() !== path.resolve(target).toLowerCase() && fs.existsSync(path.join(old, LEGACY_EXE));
+    // ของที่ลบง่ายก่อน: ทางลัดกับรายการใน Apps (ชี้ไปไฟล์เก่าที่กำลังจะหายอยู่แล้ว)
+    fs.rmSync(startMenuLink(LEGACY_PRODUCT), { force: true });
+    fs.rmSync(desktopLink(LEGACY_PRODUCT), { force: true });
+    if (isOurs) {
+      log(`remove legacy install ${old}`);
+      await stopRunning(old);
+      const env = path.join(old, '.env');
+      if (fs.existsSync(env) && !fs.existsSync(path.join(target, '.env'))) fs.copyFileSync(env, path.join(target, '.env'));
+      try {
+        fs.rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+      } catch (e) {
+        log(`legacy dir not removed now (${e.code || e.message}) - will retry after exit`);
+        deleteLater(old);
+      }
+    }
+    await run('reg', ['delete', LEGACY_KEY, '/f']);
+  } catch (e) {
+    log(`legacy cleanup failed: ${e.message}`);
   }
-  fs.rmSync(startMenuLink(LEGACY_PRODUCT), { force: true });
-  fs.rmSync(desktopLink(LEGACY_PRODUCT), { force: true });
-  await run('reg', ['delete', LEGACY_KEY, '/f']);
 }
 
 async function doInstall(opts, progress) {
@@ -276,4 +310,4 @@ function start(mode, args) {
   });
 }
 
-module.exports = { start };
+module.exports = { start, _test: { removeLegacy } }; // _test: ใช้ในชุดทดสอบการล้างของเก่า
