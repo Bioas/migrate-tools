@@ -509,41 +509,23 @@
     <!-- ---------- Windows: ติดตั้งผ่านสคริปต์ (Windows VM ไม่มี SSH/WinRM) ---------- -->
     <section class="block block-win" id="winBox" aria-label="ติดตั้งบน Windows" hidden>
       <header class="block-head">
-        <span class="kicker">windows</span>
+        <span class="win-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.6 10.4 4.6v6.9H3zM11.4 4.4 21 3v8.5h-9.6zM3 12.5h7.4v6.9L3 18.4zM11.4 12.5H21V21l-9.6-1.4z"/></svg></span>
         <h2>ติดตั้ง Zabbix Agent 2 บน Windows</h2>
         <span class="block-sub" id="winSub"></span>
       </header>
 
       <div id="winNote"></div>
 
-      <div class="grid-2 win-fields">
-        <label class="field">
-          <span class="label">Host name <b class="req">*</b></span>
-          <input id="winHost" spellcheck="false" autocapitalize="off" maxlength="63" placeholder="WIN-SRV-01">
-          <small class="hint">ตั้งเป็น Hostname ของ agent — ต้องตรงกับชื่อ host ใน Zabbix</small>
-        </label>
-        <label class="field">
-          <span class="label">ก่อนติดตั้ง</span>
-          <span class="win-links" id="winLinks"></span>
-          <small class="hint">ต้องเปิด TCP 10050 จาก Zabbix Server/Proxy เข้าเครื่องนี้</small>
-        </label>
-      </div>
-
       <ol class="win-steps" id="winSteps"></ol>
 
-      <div class="win-script-head">
-        <span class="label">สคริปต์ PowerShell — วางในหน้าต่าง Run as Administrator</span>
-        <span class="win-script-tools">
-          <button type="button" class="btn btn-ghost btn-sm" id="winCopy" disabled>คัดลอก</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="winDownload" disabled>ดาวน์โหลด .ps1</button>
-        </span>
+      <div class="win-bulk" id="winBulk" hidden>
+        <button type="button" class="btn btn-ghost btn-sm" id="winDownloadAll" disabled>ดาวน์โหลดสคริปต์ทั้งหมด</button>
+        <button type="button" class="btn btn-primary btn-sm" id="winCreateAll" data-vpn="zabbix.api" disabled>สร้าง host ใน Zabbix ทั้งหมด</button>
+        <span class="hint" id="winBulkHint"></span>
       </div>
-      <pre id="winScript" class="win-script" tabindex="0"></pre>
 
-      <div class="win-foot">
-        <button type="button" class="btn btn-primary" id="winHostCreate" data-vpn="zabbix.api" disabled>สร้าง host ใน Zabbix</button>
-        <span class="hint" id="winHostHint"></span>
-      </div>
+      <div class="win-list" id="winList"></div>
+      <p class="hint win-fw">ต้องเปิด TCP 10050 จาก Zabbix Server/Proxy เข้าเครื่อง Windows ทุกเครื่อง (ตรวจที่ Security Groups ของเครื่อง)</p>
     </section>
 
     <details class="preview" aria-label="คำสั่งที่จะรัน">

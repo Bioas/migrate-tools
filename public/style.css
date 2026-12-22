@@ -374,17 +374,35 @@ input[type="number"] { font-family: var(--mono); }
 .deploy > .block-win { grid-area: preview; padding: 4px 22px 18px; }
 .ssh-line[hidden], .probe[hidden], .block-target > .grid-2[hidden], .block-win[hidden] { display: none; }
 .block-win .block-head { margin-bottom: 10px; }
-.win-links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .win-steps { margin: 12px 0 6px; padding-left: 20px; display: grid; gap: 7px; font-size: 13.5px; line-height: 1.5; }
 .win-steps b { font-weight: 650; }
-.win-script-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 8px; }
-.win-script-tools { display: flex; gap: 8px; }
+/* กล่อง Windows: ไอคอนแทนป้ายตัวอักษร (วงกลม 24px ของ .kicker ไว้ใส่เลขขั้นตอน — ข้อความยาวจะล้นไปทับหัวข้อ) */
+.win-ico { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); align-self: center; }
+.win-ico svg { width: 13px; height: 13px; fill: currentColor; }
+.block-win .block-head { align-items: center; }
+.win-bulk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--surface-2); }
+.win-bulk .hint { margin-left: auto; }
+.win-list { display: grid; gap: 12px; margin-top: 6px; }
+.win-card { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); min-width: 0; }
+.win-card-head { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
+.win-card-head b { font-size: 14.5px; font-weight: 650; }
+.win-card-sub { color: var(--muted); font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+.win-links { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-left: auto; }
+.win-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.win-status { min-width: 0; overflow-wrap: anywhere; }
+.win-script-box > summary { cursor: pointer; color: var(--text-2); font-size: 12.5px; font-weight: 600; padding: 2px 0 8px; }
+.win-script-box[open] > summary { color: var(--text); }
+.win-fw { margin: 8px 0 0; }
+/* บรรทัดยาวของสคริปต์ต้องไม่ดันความกว้างของ grid — เลื่อนในกรอบของมันเอง */
+.block-win { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.block-win > *, .win-card > * { min-width: 0; }
+.win-script { max-width: 100%; }
+.win-card .field input { width: 100%; }
 .win-script {
   margin: 0; max-height: 380px; overflow: auto; padding: 12px 14px; border-radius: 12px;
   background: var(--term-bg); color: var(--term-text); font: 12.5px/1.6 var(--code);
   white-space: pre; border: 1px solid var(--line); tab-size: 2;
 }
-.win-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .vmp-win { margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font: 600 10px var(--font); }
 
 .deploy-foot {

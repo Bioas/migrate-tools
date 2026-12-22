@@ -4,6 +4,7 @@
 import { $, $$, api, ask, callout, copyBtn, copyText, currentPage, effectiveIpPreference, effectiveSettings, fmtTime, h, icon, nipa, pad2, projectHref, relTime, setBusy, shell, shellSettings, toast } from './core.js';
 import { projectLost } from './shell.js';
 import { vmConsole } from './vms.js';
+import { vpnApply } from './vpn.js';
 
 // ------------------------------------------------------------ constants
 const STATUS = {
@@ -135,7 +136,7 @@ function renderPreview() {
   const svc = f.service.value;
   const env = envValues();
   const user = f.username.value.trim() || 'user';
-  const host = isBatch() ? `<${zb.picked.size} เครื่อง>` : f.host.value.trim() || 'host';
+  const host = isBatch() ? `<${linuxPickedCount()} เครื่อง>` : f.host.value.trim() || 'host';
   const port = String(f.port.value || '22');
   const nodes = [h('span', { class: 'c-com' }, `# ssh ${user}@${host}${port !== '22' ? ` -p ${port}` : ''}`), '\n'];
   const indent = user === 'root' ? '' : '     ';
@@ -148,7 +149,7 @@ function renderPreview() {
   $('#cmdPreview').replaceChildren(...nodes);
   const target = f.host.value.trim();
   $('#deployLabel').textContent = isBatch()
-    ? `ติดตั้ง ${SERVICE[svc].label} บน ${zb.picked.size} เครื่อง`
+    ? `ติดตั้ง ${SERVICE[svc].label} บน ${linuxPickedCount()} เครื่อง`
     : `ติดตั้ง ${SERVICE[svc].label}${target ? ` บน ${target}` : ''}`;
 }
 
@@ -274,132 +275,203 @@ $$('.zh-os [data-os]').forEach((b) => b.addEventListener('click', () => setZhOs(
 
 // ------------------------------------------------------------ Windows (ติดตั้งผ่านสคริปต์)
 // Windows VM ของ Nipa ไม่ได้เปิด SSH/WinRM — สร้าง PowerShell script ให้คัดลอกไปวางในเครื่อง (Console/RDP)
-let winVmId = null;
-let winScriptText = '';
-let winFileName = '';
-let winGenSeq = 0;
-let winGenTimer = null;
+// เลือกได้หลายเครื่อง: แต่ละเครื่องมีการ์ดของตัวเอง (Host name / สคริปต์ / คัดลอก / ดาวน์โหลด / สร้าง host) + ปุ่มรวม
+const winState = new Map(); // serverId -> { hostName, script, fileName, seq, timer, refs }
+let winPureWas = false;
+let winCreate = { ok: false, hint: '' };
 
 const winHostDefault = (v) => (String((v && v.name) || '').replace(/[^A-Za-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 63) || 'WINDOWS-PC');
+const winEntry = (v) => {
+  let st = winState.get(v.id);
+  if (!st) {
+    st = { hostName: winHostDefault(v), script: '', fileName: '', seq: 0, timer: null, refs: null };
+    winState.set(v.id, st);
+  }
+  return st;
+};
 
-function scheduleWindowsScript() {
-  if (!winMode()) return;
-  clearTimeout(winGenTimer);
-  winGenTimer = setTimeout(generateWindowsScript, 300);
+// ค่าที่ใช้สร้าง host ของเครื่อง Windows — template เป็นของ Windows เสมอ (แม้เลือกปนกับเครื่อง Linux)
+function winHostOptions() {
+  const o = zabbixHostOptions();
+  if (!o) return null;
+  return zhOs === 'custom' ? o : { ...o, templates: [osTemplate('windows')] };
 }
 
-function syncWinButtons() {
-  const on = winMode() && form.elements.service.value === 'agent';
-  $('#winCopy').disabled = !on || !winScriptText;
-  $('#winDownload').disabled = !on || !winScriptText;
-}
-
-function renderWindowsBox() {
-  const v = selectedVm();
-  if (!v) return;
-  $('#winSub').textContent = [v.name, v.image].filter(Boolean).join(' · ');
-  if (winVmId !== v.id) {
-    winVmId = v.id;
-    $('#winHost').value = winHostDefault(v);
-    $('#winHostHint').textContent = '';
-  }
-  const agent = form.elements.service.value === 'agent';
-  const ready = zbxApiReady();
-  const want = $('#zhCreate').checked;
-  $('#winNote').replaceChildren(...(agent ? [] : [callout('warn', 'บน Windows หน้านี้ติดตั้งได้เฉพาะ Zabbix Agent 2 — Zabbix Proxy ต้องติดตั้งบน Linux')]));
-  $('#winSteps').replaceChildren(
-    h('li', {}, h('b', {}, 'เปิด Console (noVNC) หรือ RDP'), ' เข้าเครื่องด้วย user ที่อยู่ในกลุ่ม Administrators'),
-    h('li', {}, h('b', {}, 'เปิด PowerShell แบบ Run as Administrator'), ' แล้ววางสคริปต์จากปุ่ม “คัดลอก” (หรือรันไฟล์ .ps1 ที่ดาวน์โหลด)'),
-    h('li', {}, h('b', {}, 'กลับมากด “สร้าง host ใน Zabbix”'), ' ด้านล่าง เพื่อให้ host พร้อม template Windows'),
-  );
-  $('#winLinks').replaceChildren(
-    h('button', { type: 'button', class: 'text-btn', onclick: () => vmConsole(v) }, 'เปิด Console'),
-    h('a', { class: 'text-btn', href: `${projectHref(zb.pid, 'vms')}/${encodeURIComponent(v.id)}` }, 'รายละเอียดเครื่อง →'),
-    h('a', { class: 'text-btn', href: projectHref(zb.pid, 'sg') }, 'Security Groups →'),
-  );
-  $('#winHostCreate').disabled = !agent || !ready || !want;
-  $('#winHostHint').textContent = !agent ? ''
-    : !ready ? 'ต้องตั้ง Zabbix Server API ในหน้าตั้งค่า ก่อน'
-      : !want ? 'ติ๊ก “สร้าง host ใน Zabbix” ในหัวข้อ ตั้งค่า ก่อน'
-        : `group: ${$('#zhGroups').value.trim() || projectGroupName()} · template: ${$('#zhTemplates').value.trim() || osTemplate(zhOs)}`;
-  syncWinButtons();
-}
-
-function syncWindowsMode() {
-  const on = winMode();
-  const was = !$('#winBox').hidden;
-  $('#winBox').hidden = !on;
-  $('.ssh-line').hidden = on;
-  $('.block-target > .grid-2').hidden = on;
-  $('.probe').hidden = on;
-  $('.preview').hidden = on;
-  $('.deploy-foot').hidden = on;
-  for (const n of ['username', 'port', 'password', 'sudoPassword']) form.elements[n].disabled = on;
-  form.elements.host.disabled = on || isBatch();
-  if (on) {
-    $('#probeCard').hidden = true;
-    renderWindowsBox();
-  }
-  if (on && !was) {
-    if (form.elements.service.value === 'agent' && zhOs !== 'custom') setZhOs('windows');
-    generateWindowsScript();
-  } else if (!on && was && zhOs === 'windows') {
-    setZhOs('linux');
-  }
-}
-
-async function generateWindowsScript() {
-  if (!winMode() || form.elements.service.value !== 'agent') return;
-  const pre = $('#winScript');
-  const hostName = $('#winHost').value.trim();
-  const params = envValues();
-  const seq = ++winGenSeq;
-  if (!params.ZBX_SERVER) {
-    winScriptText = '';
-    pre.textContent = 'กรอก Server (IP/hostname ของ Zabbix Server) ในหัวข้อ “ตั้งค่า” ก่อน — สคริปต์จะถูกสร้างให้ทันที';
-    syncWinButtons();
-    return;
-  }
-  if (!hostName) {
-    winScriptText = '';
-    pre.textContent = 'ใส่ Host name ก่อน';
-    syncWinButtons();
-    return;
-  }
-  try {
-    const d = await api('/api/windows/agent-script', { params, hostName });
-    if (seq !== winGenSeq || !winMode()) return;
-    winScriptText = d.script;
-    winFileName = d.fileName;
-    pre.textContent = d.script;
-  } catch (e) {
-    if (seq !== winGenSeq) return;
-    winScriptText = '';
-    pre.textContent = `⚠ ${e.message}`;
-  }
-  syncWinButtons();
-}
-
-$('#winHost').addEventListener('input', scheduleWindowsScript);
-$('#zhCreate').addEventListener('change', renderWindowsBox);
-$('#zhGroups').addEventListener('input', renderWindowsBox);
-$('#winCopy').addEventListener('click', (e) => { if (winScriptText) copyText(winScriptText, e.currentTarget); });
-$('#winDownload').addEventListener('click', () => {
-  if (!winScriptText) return;
-  const url = URL.createObjectURL(new Blob([winScriptText], { type: 'text/plain;charset=utf-8' }));
-  const a = h('a', { href: url, download: winFileName || 'install-zabbix-agent2.ps1' });
+function downloadText(fileName, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const a = h('a', { href: url, download: fileName });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function scheduleWindowsScript(id) {
+  const ids = id ? [id] : winVms().map((v) => v.id);
+  for (const vid of ids) {
+    const st = winState.get(vid);
+    if (!st) continue;
+    clearTimeout(st.timer);
+    st.timer = setTimeout(() => generateWindowsScript(vid), 300);
+  }
+}
+
+function syncWinButtons() {
+  const agent = form.elements.service.value === 'agent';
+  let ready = 0;
+  const vms = winVms();
+  for (const v of vms) {
+    const st = winState.get(v.id);
+    if (!st || !st.refs) continue;
+    if (st.script) ready++;
+    st.refs.copy.disabled = !agent || !st.script;
+    st.refs.dl.disabled = !agent || !st.script;
+    st.refs.create.disabled = !winCreate.ok;
+  }
+  $('#winDownloadAll').disabled = !agent || ready === 0;
+  $('#winDownloadAll').textContent = `ดาวน์โหลดสคริปต์ทั้งหมด (${ready})`;
+  $('#winCreateAll').disabled = !winCreate.ok;
+}
+
+function buildWinCard(v, st) {
+  const pre = h('pre', { class: 'win-script', tabindex: '0' });
+  const input = h('input', {
+    spellcheck: 'false', autocapitalize: 'off', maxlength: '63', placeholder: 'WIN-SRV-01', value: st.hostName,
+    oninput: () => { st.hostName = input.value; scheduleWindowsScript(v.id); },
+  });
+  const copy = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', disabled: true, onclick: (e) => { if (st.script) copyText(st.script, e.currentTarget); } }, 'คัดลอกสคริปต์');
+  const dl = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', disabled: true, onclick: () => { if (st.script) downloadText(st.fileName || 'install-zabbix-agent2.ps1', st.script); } }, 'ดาวน์โหลด .ps1');
+  const create = h('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-vpn': 'zabbix.api', disabled: true, onclick: (e) => createWinHost(v, st, e.currentTarget) }, 'สร้าง host ใน Zabbix');
+  const status = h('span', { class: 'hint win-status' });
+  const details = h('details', { class: 'win-script-box' }, h('summary', {}, 'ดูสคริปต์'), pre);
+  const ips = [...v.privateIps, ...v.publicIps.map((ip) => `${ip} (public)`)].join('  ·  ');
+  const card = h('article', { class: 'win-card' },
+    h('header', { class: 'win-card-head' },
+      h('b', {}, v.name),
+      h('small', { class: 'win-card-sub' }, [v.image, ips].filter(Boolean).join(' · ') || 'Windows'),
+      h('span', { class: 'win-links' },
+        h('button', { type: 'button', class: 'text-btn', onclick: () => vmConsole(v) }, 'เปิด Console'),
+        h('a', { class: 'text-btn', href: `${projectHref(zb.pid, 'vms')}/${encodeURIComponent(v.id)}` }, 'รายละเอียด →'),
+        h('a', { class: 'text-btn', href: projectHref(zb.pid, 'sg') }, 'Security Groups →'))),
+    h('label', { class: 'field' },
+      h('span', { class: 'label' }, 'Host name ', h('b', { class: 'req' }, '*'), h('em', {}, 'ต้องตรงกับชื่อ host ใน Zabbix')),
+      input),
+    h('div', { class: 'win-actions' }, copy, dl, create, status),
+    details);
+  st.refs = { card, pre, copy, dl, create, status, input, details };
+}
+
+function renderWindowsBox() {
+  const vms = winVms();
+  if (!vms.length) return;
+  for (const [id, st] of [...winState]) {
+    if (!vms.some((v) => v.id === id)) { clearTimeout(st.timer); winState.delete(id); }
+  }
+  const agent = form.elements.service.value === 'agent';
+  const ready = zbxApiReady();
+  const want = $('#zhCreate').checked;
+  const tpl = (winHostOptions() || {}).templates || [osTemplate('windows')];
+  winCreate = {
+    ok: agent && ready && want,
+    hint: !agent ? '' : !ready ? 'ต้องตั้ง Zabbix Server API ในหน้าตั้งค่า ก่อน'
+      : !want ? 'ติ๊ก “สร้าง host ใน Zabbix” ในหัวข้อ ตั้งค่า ก่อน'
+        : `group: ${$('#zhGroups').value.trim() || projectGroupName()} · template: ${tpl.join(', ')}`,
+  };
+  $('#winSub').textContent = vms.length === 1 ? [vms[0].name, vms[0].image].filter(Boolean).join(' · ') : `${vms.length} เครื่อง`;
+  $('#winNote').replaceChildren(...(agent ? [] : [callout('warn', 'บน Windows หน้านี้ติดตั้งได้เฉพาะ Zabbix Agent 2 — Zabbix Proxy ต้องติดตั้งบน Linux')]));
+  $('#winSteps').replaceChildren(
+    h('li', {}, h('b', {}, 'เปิด Console (noVNC) หรือ RDP'), ' เข้าเครื่องด้วย user ที่อยู่ในกลุ่ม Administrators'),
+    h('li', {}, h('b', {}, 'เปิด PowerShell แบบ Run as Administrator'), ' แล้ววางสคริปต์จากปุ่ม “คัดลอก” ของเครื่องนั้น — เป็นบล็อกเดียว ถ้าวางแล้วยังไม่เริ่มทำงาน กด Enter อีกครั้ง (หรือรันไฟล์ .ps1 ที่ดาวน์โหลด)'),
+    h('li', {}, h('b', {}, vms.length > 1 ? 'กลับมากด “สร้าง host ใน Zabbix”' : 'กลับมากด “สร้าง host ใน Zabbix”'), vms.length > 1 ? ' ของแต่ละเครื่อง หรือ “สร้าง host ใน Zabbix ทั้งหมด” เพื่อให้ host พร้อม template Windows' : ' เพื่อให้ host พร้อม template Windows'),
+  );
+  $('#winBulk').hidden = vms.length < 2;
+  $('#winBulkHint').textContent = winCreate.hint;
+  const fresh = [];
+  const cards = vms.map((v) => {
+    const st = winEntry(v);
+    if (!st.refs) { buildWinCard(v, st); fresh.push(v.id); }
+    // เครื่องเดียว: เปิดสคริปต์ไว้ให้เห็น · เลือกเพิ่ม: พับลง (ไม่ไปปิดอันที่ผู้ใช้เปิดเอง)
+    if (vms.length === 1) { st.refs.details.open = true; st.refs.autoOpen = true; } else if (st.refs.autoOpen) { st.refs.details.open = false; st.refs.autoOpen = false; }
+    if (!st.refs.status.textContent) st.refs.status.textContent = winCreate.ok ? '' : winCreate.hint;
+    return st.refs.card;
+  });
+  $('#winList').replaceChildren(...cards);
+  syncWinButtons();
+  vpnApply();
+  for (const id of fresh) generateWindowsScript(id); // การ์ดใหม่: สร้างสคริปต์ทันที (ไม่รอ debounce)
+}
+
+function syncWindowsMode() {
+  const vms = winVms();
+  const boxOn = vms.length > 0;
+  const pure = winMode(); // เลือกแต่เครื่อง Windows — ซ่อนฟอร์ม SSH ทั้งหมด
+  $('#winBox').hidden = !boxOn;
+  $('.preview').hidden = boxOn; // กล่อง Windows ใช้พื้นที่เดียวกับ preview
+  for (const sel of ['.ssh-line', '.block-target > .grid-2', '.probe', '.deploy-foot']) $(sel).hidden = pure;
+  for (const n of ['username', 'port', 'password', 'sudoPassword']) form.elements[n].disabled = pure;
+  form.elements.host.disabled = pure || isBatch();
+  if (pure) $('#probeCard').hidden = true;
+  if (boxOn) renderWindowsBox();
+  if (pure && !winPureWas) {
+    if (form.elements.service.value === 'agent' && zhOs !== 'custom') setZhOs('windows');
+  } else if (!pure && winPureWas && zhOs === 'windows') {
+    setZhOs('linux');
+  }
+  winPureWas = pure;
+}
+
+async function generateWindowsScript(id) {
+  const st = winState.get(id);
+  if (!st || !st.refs || form.elements.service.value !== 'agent') return;
+  const hostName = st.hostName.trim();
+  const params = envValues();
+  const seq = ++st.seq;
+  const set = (text, script = '', fileName = '') => {
+    st.script = script;
+    st.fileName = fileName;
+    st.refs.pre.textContent = text;
+    syncWinButtons();
+  };
+  if (!params.ZBX_SERVER) { set('กรอก Server (IP/hostname ของ Zabbix Server) ในหัวข้อ “ตั้งค่า” ก่อน — สคริปต์จะถูกสร้างให้ทันที'); return; }
+  if (!hostName) { set('ใส่ Host name ก่อน'); return; }
+  try {
+    const d = await api('/api/windows/agent-script', { params, hostName });
+    if (seq !== st.seq || !winState.has(id)) return;
+    set(d.script, d.script, d.fileName);
+  } catch (e) {
+    if (seq !== st.seq) return;
+    set(`⚠ ${e.message}`);
+  }
+}
+
+$('#zhCreate').addEventListener('change', renderWindowsBox);
+$('#zhGroups').addEventListener('input', renderWindowsBox);
+$('#winDownloadAll').addEventListener('click', () => {
+  const items = winVms().map((v) => winState.get(v.id)).filter((st) => st && st.script);
+  items.forEach((st, i) => setTimeout(() => downloadText(st.fileName || 'install-zabbix-agent2.ps1', st.script), i * 300));
+  if (items.length) toast(`ดาวน์โหลด ${items.length} ไฟล์ — ถ้าเบราว์เซอร์ถามให้อนุญาตการดาวน์โหลดหลายไฟล์`);
 });
-$('#winHostCreate').addEventListener('click', async (e) => {
-  const vm = selectedVm();
-  if (!vm) return;
-  const opts = zabbixHostOptions();
+
+// สร้าง host ใน Zabbix ของเครื่อง Windows หนึ่งเครื่อง (ไม่ถามยืนยัน — ผู้เรียกถามเอง)
+async function postWinHost(v, st, opts) {
+  const hostName = st.hostName.trim();
+  const ip = preferredIp(v);
+  if (!hostName) throw new Error('ใส่ Host name ก่อน');
+  if (!ip) throw new Error('เครื่องนี้ไม่มี IP สำหรับ interface ของ agent');
+  const d = await api('/api/zabbix-host', { host: hostName, name: v.name, ip, zabbixHost: opts });
+  return d.zabbixHost;
+}
+
+function showWinHostResult(st, z) {
+  st.refs.status.replaceChildren(...[h('span', {}, zhLabel(z)),
+    z.link ? h('a', { class: 'text-btn', href: z.link, target: '_blank', rel: 'noopener' }, ' เปิดใน Zabbix ↗') : null].filter(Boolean)); // replaceChildren แปลง null เป็นข้อความ "null"
+}
+
+async function createWinHost(v, st, btn) {
+  const opts = winHostOptions();
   if (!opts) { toast('ติ๊ก “สร้าง host ใน Zabbix” ในหัวข้อตั้งค่า ก่อน'); return; }
-  const hostName = $('#winHost').value.trim();
-  const ip = preferredIp(vm);
+  const hostName = st.hostName.trim();
+  const ip = preferredIp(v);
   if (!hostName) { toast('ใส่ Host name ก่อน'); return; }
   if (!ip) { toast('เครื่องนี้ไม่มี IP สำหรับ interface ของ agent'); return; }
   const rows = [['Host name', hostName], ['Interface', `${ip}:10050`], ['Host group', opts.groups.join(', ') || '—'], ['Template', opts.templates.join(', ') || '—']];
@@ -407,20 +479,17 @@ $('#winHostCreate').addEventListener('click', async (e) => {
   const ok = await ask({
     title: `สร้าง host "${hostName}" ใน Zabbix?`,
     body: [
-      h('dl', { class: 'summary' }, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-      callout('warn', 'สร้าง host ก่อนที่ agent จะติดตั้งก็ได้ — Zabbix จะยังไม่มีข้อมูลจนกว่า agent จะเริ่มส่งมา'),
+      h('dl', { class: 'summary' }, rows.flatMap(([k, val]) => [h('dt', {}, k), h('dd', {}, val)])),
+      callout('warn', 'สร้าง host ก่อนที่ agent จะติดตั้งก็ได้ — Zabbix จะยังไม่มีข้อมูลจนกว่า agent จะเริ่มส่งข้อมูล'),
     ],
     ok: 'สร้าง host',
   });
   if (!ok) return;
-  const btn = e.currentTarget;
   setBusy(btn, true, 'กำลังสร้าง...');
   try {
-    const d = await api('/api/zabbix-host', { host: hostName, name: vm.name, ip, zabbixHost: opts });
-    const z = d.zabbixHost;
+    const z = await postWinHost(v, st, opts);
     toast(zhLabel(z));
-    $('#winHostHint').replaceChildren(h('span', {}, zhLabel(z)),
-      z.link ? h('a', { class: 'text-btn', href: z.link, target: '_blank', rel: 'noopener' }, ' เปิดใน Zabbix ↗') : null);
+    showWinHostResult(st, z);
     loadMonitor(true);
     loadZbxHosts().then(renderVms);
   } catch (err) {
@@ -428,6 +497,50 @@ $('#winHostCreate').addEventListener('click', async (e) => {
   } finally {
     setBusy(btn, false);
   }
+}
+
+// สร้าง host ของทุกเครื่อง Windows ที่เลือก ด้วยค่า group / template เดียวกัน
+$('#winCreateAll').addEventListener('click', async (e) => {
+  const btn = e.currentTarget; // อ่านก่อน await — หลังนั้น currentTarget เป็น null
+  const opts = winHostOptions();
+  if (!opts) { toast('ติ๊ก “สร้าง host ใน Zabbix” ในหัวข้อตั้งค่า ก่อน'); return; }
+  const items = winVms().map((v) => ({ v, st: winEntry(v), ip: preferredIp(v) }));
+  const names = items.map((x) => x.st.hostName.trim().toLowerCase()).filter(Boolean);
+  const dup = names.filter((n, i) => names.indexOf(n) !== i);
+  if (dup.length) { toast(`Host name ซ้ำกัน: ${[...new Set(dup)].join(', ')}`); return; }
+  const go = items.filter((x) => x.st.hostName.trim() && x.ip);
+  const skip = items.filter((x) => !(x.st.hostName.trim() && x.ip));
+  if (!go.length) { toast('ไม่มีเครื่องที่พร้อมสร้าง host (ต้องมี Host name และ IP)'); return; }
+  const rows = [['Host group', opts.groups.join(', ') || '—'], ['Template', opts.templates.join(', ') || '—']];
+  if (opts.proxy) rows.push(['Proxy', opts.proxy]);
+  const ok = await ask({
+    title: `สร้าง ${go.length} host ใน Zabbix?`,
+    body: [
+      h('dl', { class: 'summary' }, rows.flatMap(([k, val]) => [h('dt', {}, k), h('dd', {}, val)])),
+      h('ul', { class: 'batch-list' }, go.map((x) => h('li', {}, h('b', {}, x.st.hostName.trim()), h('span', { class: 'mono' }, `${x.ip}:10050`)))),
+      skip.length ? callout('warn', `ข้าม ${skip.length} เครื่องที่ยังไม่มี Host name หรือ IP: ${skip.map((x) => x.v.name).join(', ')}`) : null,
+    ],
+    ok: `สร้าง ${go.length} host`,
+  });
+  if (!ok) return;
+  setBusy(btn, true, 'กำลังสร้าง...');
+  let done = 0;
+  const failed = [];
+  for (const x of go) {
+    x.st.refs.status.textContent = 'กำลังสร้าง...';
+    try {
+      const z = await postWinHost(x.v, x.st, opts);
+      showWinHostResult(x.st, z);
+      done++;
+    } catch (err) {
+      x.st.refs.status.textContent = `ไม่สำเร็จ: ${err.message}`;
+      failed.push(x.st.hostName.trim());
+    }
+  }
+  setBusy(btn, false);
+  toast(failed.length ? `สร้าง host สำเร็จ ${done} · ไม่สำเร็จ ${failed.length} (${failed.join(', ')})` : `สร้าง host สำเร็จ ${done} เครื่อง`);
+  loadMonitor(true);
+  loadZbxHosts().then(renderVms);
 });
 
 // เรียกจาก router ใน shell.js
@@ -557,7 +670,11 @@ function preferredIp(v) {
 const selectedVm = () => zb.servers.find((v) => v.id === zb.serverId) || null;
 // Windows VM (Nipa metadata os_type) — ติดตั้งผ่านสคริปต์ ไม่ใช้ SSH
 const isWindowsVm = (v) => Boolean(v && String(v.os || '').toLowerCase() === 'windows');
-const winMode = () => !isBatch() && isWindowsVm(selectedVm());
+// เครื่อง Windows ที่ถูกเลือก (กล่อง Windows แสดงเมื่อมีอย่างน้อยหนึ่งเครื่อง) · winMode = เลือกแต่เครื่อง Windows ล้วน → ซ่อนฟอร์ม SSH
+const winVms = () => pickedVms().filter(isWindowsVm);
+const winMode = () => { const p = pickedVms(); return p.length > 0 && p.every(isWindowsVm); };
+// จำนวนเครื่องที่ติดตั้งผ่าน SSH (เครื่อง Windows ใช้สคริปต์ในกล่อง Windows แทน)
+const linuxPickedCount = () => pickedVms().filter((v) => !isWindowsVm(v)).length;
 
 function renderVms() {
   const list = $('#vmpList');
@@ -831,7 +948,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const errBox = $('#formError');
   errBox.hidden = true;
-  if (winMode()) { toast('Windows: กด “คัดลอก” สคริปต์ด้านขวาไปวางในเครื่อง (หรือดาวน์โหลด .ps1)'); return; }
+  if (winMode()) { toast('Windows: กด “คัดลอกสคริปต์” ในการ์ดของแต่ละเครื่องไปวางในเครื่อง (หรือดาวน์โหลด .ps1)'); return; }
   if (isBatch()) { submitBatch(); return; }
   if (!form.reportValidity()) return;
   const conn = connValues();
@@ -898,13 +1015,13 @@ async function submitBatch() {
   const vs = pickedVms();
   const targets = vs.filter((v) => preferredIp(v)).map((v) => ({ vm: v, host: preferredIp(v) }));
   const noIp = vs.filter((v) => !preferredIp(v));
-  const winVms = targets.filter((t) => isWindowsVm(t.vm));
+  const winTargets = targets.filter((t) => isWindowsVm(t.vm));
   const linuxTargets = targets.filter((t) => !isWindowsVm(t.vm));
   const withZbx = linuxTargets.filter((t) => hasZbx(t.vm));
   const stopped = linuxTargets.filter((t) => t.vm.status && t.vm.status !== 'ACTIVE');
   if (!linuxTargets.length) {
-    errBox.textContent = winVms.length
-      ? `เครื่องที่เลือกเป็น Windows ${winVms.length} เครื่อง — เลือกทีละเครื่องเพื่อคัดลอกสคริปต์ไปติดตั้ง (หน้านี้ติดตั้ง Windows ผ่าน SSH ไม่ได้)`
+    errBox.textContent = winTargets.length
+      ? `เครื่องที่เลือกเป็น Windows ${winTargets.length} เครื่อง — ใช้สคริปต์ในกล่อง “ติดตั้ง Zabbix Agent 2 บน Windows” เพื่อคัดลอก/ดาวน์โหลด (หน้านี้ติดตั้ง Windows ผ่าน SSH ไม่ได้)`
       : 'เครื่องที่เลือกไม่มี IP ที่ใช้ SSH ได้';
     errBox.hidden = false;
     return;
@@ -922,7 +1039,7 @@ async function submitBatch() {
       h('dl', { class: 'summary' }, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
       h('ul', { class: 'batch-list' }, linuxTargets.map((t) => h('li', {}, h('b', {}, t.vm.name), h('span', { class: 'mono' }, t.host), hasZbx(t.vm) ? h('span', { class: 'pill warn' }, 'มี Zabbix แล้ว') : null))),
       noIp.length ? callout('warn', `ข้าม ${noIp.length} เครื่องที่ไม่มี IP: ${noIp.map((v) => v.name).join(', ')}`) : null,
-      winVms.length ? callout('warn', `ข้าม ${winVms.length} เครื่อง Windows (${winVms.map((t) => t.vm.name).join(', ')}) — ต้องติดตั้งผ่าน Console/RDP ทีละเครื่อง`) : null,
+      winTargets.length ? callout('warn', `ข้าม ${winTargets.length} เครื่อง Windows (${winTargets.map((t) => t.vm.name).join(', ')}) — ติดตั้งผ่านสคริปต์ในกล่อง Windows (Console/RDP)`) : null,
       withZbx.length ? callout('warn', `${withZbx.length} เครื่องมี Zabbix อยู่แล้ว — script จะอัปเดต/ตั้งค่าซ้ำ${service === 'proxy' ? ' (เครื่องที่มี proxy อยู่แล้ว script จะหยุดเพื่อความปลอดภัย)' : ''}`) : null,
       stopped.length ? callout('warn', `${stopped.length} เครื่องไม่ได้เปิดอยู่ (${stopped.map((t) => t.vm.name).join(', ')}) — น่าจะเชื่อมต่อไม่ได้`) : null,
       callout('warn', 'ระบบจะตรวจ SSH / sudo ของแต่ละเครื่องก่อนติดตั้ง เครื่องที่ไม่ผ่านจะล้มเหลวเฉพาะเครื่องนั้น · ติดตั้งพร้อมกันได้ครั้งละ 5 เครื่อง ที่เหลือรอคิว'),
