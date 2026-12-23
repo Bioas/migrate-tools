@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Migration tools">
+  <!-- ไอคอนฉบับขนาดเล็ก (16–32px): ใบมีดหนากว่า รอยตัดกว้างกว่า คานหนากว่า — ใช้โดย build/make-icon.js เท่านั้น -->
+  <defs>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect width="256" height="256" fill="#fff"/>
+      <path d="M226 52 Q147 166 30 232 Q109 122 226 52 Z" fill="#000" stroke="#000" stroke-width="22" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="#050506"/>
+  <g fill="#fff">
+    <g mask="url(#cut)">
+      <polygon points="84,76 200,76 200,112 62,112"/>
+      <polygon points="76,146 208,146 180,192 76,192"/>
+    </g>
+    <path d="M226 52 Q147 166 30 232 Q109 122 226 52 Z"/>
+  </g>
+</svg>
