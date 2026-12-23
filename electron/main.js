@@ -116,7 +116,7 @@ ipcMain.on('app:win', (e, action) => {
 ipcMain.handle('app:win-maximized', (e) => Boolean(win && !win.isDestroyed() && e.sender === win.webContents && win.isMaximized()));
 
 if (setupMode) {
-  require('./installer').start(setupMode, { silent: flag('silent'), launch: flag('launch'), dir: value('dir'), log: value('log') });
+  require('./installer').start(setupMode, { silent: flag('silent'), launch: flag('launch'), update: flag('update'), dir: value('dir'), log: value('log') });
 } else if (!app.requestSingleInstanceLock()) {
   app.quit(); // เปิดอยู่แล้ว — instance แรกจะเด้งหน้าต่างขึ้นมาเอง (second-instance)
 } else {

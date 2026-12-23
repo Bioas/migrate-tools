@@ -735,10 +735,10 @@ app.get('/api/update', wrap(async (req, res) => res.json(await updater.check(req
 
 app.post('/api/update/install', wrap(async (req, res) => {
   if (!req.is('application/json')) return res.status(415).json({ error: 'Unsupported Media Type' });
-  const r = await updater.install();
-  res.json(r);
-  setTimeout(() => process.exit(0), 1500); // setup จะปิด/ติดตั้งทับ — ปล่อยไฟล์ .exe ก่อน
+  res.json(await updater.start()); // คืนทันที — ดาวน์โหลด/ติดตั้งทำเบื้องหลัง ตัวติดตั้งปิดโปรแกรมนี้เองตอนเริ่มติดตั้ง
 }));
+
+app.get('/api/update/progress', (_req, res) => res.set('Cache-Control', 'no-store').json(updater.progress()));
 
 app.get('/api/versions', wrap(async (_req, res) => {
   res.json(await getVersions());

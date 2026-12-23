@@ -24,9 +24,7 @@
 
 <header class="topbar">
   <a class="brand" href="#/">
-    <span class="mark" aria-hidden="true">
-      <svg viewBox="0 0 32 32"><path d="M9 10h14L9 22h14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg>
-    </span>
+    <span class="mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="34" height="34"></span>
     <span class="brand-text">
       <b>Migration tools</b>
       <span>จัดการ VM ใน Nipa Cloud แยกตาม project</span>
@@ -109,11 +107,12 @@
             <button type="button" class="reveal" data-reveal-cred aria-label="แสดง/ซ่อน secret" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </span>
         </label>
+        <label class="check-line" id="credRememberRow" hidden><input type="checkbox" name="remember" checked><span>จำ project นี้ไว้ในเครื่อง <small>เข้ารหัสด้วย Windows · เปิดโปรแกรมใหม่/อัปเดตแล้วไม่ต้องกรอกอีก</small></span></label>
         <button type="submit" class="btn btn-primary" id="btnConnect">
           <svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
           <span>เชื่อมต่อ</span>
         </button>
-        <p class="cred-note">1 Application Credential = 1 project · secret เก็บใน memory ของ server เฉพาะ session นี้ ไม่ถูกบันทึกลงดิสก์และไม่ถูกส่งกลับมาที่เบราว์เซอร์ หายเมื่อ restart server</p>
+        <p class="cred-note" id="credNote">1 Application Credential = 1 project · secret ไม่ถูกส่งกลับมาที่เบราว์เซอร์ · ถ้าไม่ได้ติ๊ก “จำไว้” จะอยู่ใน memory ของโปรแกรมและหายเมื่อปิดโปรแกรม</p>
         <div id="credError" class="form-error" role="alert" hidden></div>
       </form>
       <div class="cfg-io">
@@ -169,6 +168,15 @@
         <label class="field"><span class="label">Firewall ในเครื่อง</span>
           <select name="zabbix.firewall" title="auto = ถ้า ufw / firewalld เปิดอยู่ จะเพิ่ม rule TCP 10050-10051 ให้ · skip = ไม่แตะ firewall ของเครื่อง"><option value="auto">auto — เปิด port ให้ถ้ามี firewall</option><option value="skip">skip — ไม่แตะ firewall</option></select></label>
       </div>
+      <h3 class="set-sub">Agent 2 ผ่าน proxy กลาง</h3>
+      <div class="set-grid">
+        <label class="field"><span class="label">Proxy กลาง: Server / ServerActive</span>
+          <input name="zabbix.centralProxyHost" class="mono-input" placeholder="202.94.168.100" spellcheck="false"></label>
+        <label class="field"><span class="label">ชื่อ proxy ใน Zabbix</span>
+          <input name="zabbix.centralProxyName" class="mono-input" placeholder="zabbix-proxy-01" spellcheck="false"></label>
+        <label class="field check-field"><input type="checkbox" name="zabbix.useCentralProxy"><span>เปิด “ผ่าน proxy กลาง” ไว้เป็นค่าเริ่มต้นของฟอร์ม</span></label>
+      </div>
+      <p class="hint">เมื่อเลือก “ผ่าน proxy กลาง” ตอนติดตั้ง Agent 2: Server และ ServerActive จะเป็นที่อยู่ proxy ข้างบนโดยไม่ต้องกรอก และ host ที่สร้างใน Zabbix จะตั้งให้ monitor ผ่าน proxy ชื่อนี้</p>
       <h3 class="set-sub">Proxy</h3>
       <div class="set-grid">
         <label class="field"><span class="label">Zabbix Server</span>
@@ -399,6 +407,7 @@
 
       <!-- ---------- Agent ---------- -->
       <div data-service="agent" class="cfg">
+        <label class="zh-toggle cproxy"><input type="checkbox" id="useProxy"><span><b>ผ่าน proxy กลาง</b><small id="useProxyHint"></small></span></label>
         <label class="field">
           <span class="label">Server <b class="req">*</b></span>
           <input name="agent_ZBX_SERVER" data-env="ZBX_SERVER" required placeholder="10.0.0.5  (หลายตัวคั่นด้วย ,)" spellcheck="false">
@@ -801,6 +810,21 @@
   </form>
 </dialog>
 
+<!-- ความคืบหน้าการอัปเดต (shell.js → openUpdateProgress) -->
+<div id="updOverlay" class="upd-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="updTitle">
+  <div class="upd-card">
+    <h2 id="updTitle">กำลังอัปเดตโปรแกรม</h2>
+    <p class="upd-ver" id="updVer"></p>
+    <ol class="upd-steps" id="updSteps"></ol>
+    <div class="upd-bar" id="updBar"><i id="updFill"></i></div>
+    <p class="upd-hint" id="updHint"></p>
+    <div class="upd-error" id="updError" role="alert" hidden></div>
+    <div class="upd-actions" id="updActions" hidden>
+      <button type="button" class="btn btn-ghost btn-sm" id="updClose">ปิด</button>
+      <button type="button" class="btn btn-primary btn-sm" id="updRetry">ลองอีกครั้ง</button>
+    </div>
+  </div>
+</div>
 <div id="toast" class="toast" role="status" hidden></div>
 <!-- ES module: แต่ละไฟล์มี scope ของตัวเอง — shell.js เป็นจุดเริ่ม แล้ว import core.js และทุกหน้า (ตรวจด้วย npm run check) -->
 <script type="module" src="shell.js"></script>

@@ -34,6 +34,9 @@ async function loadShellSettings() {
 
 async function loadProjectList() {
   try {
+    if (shell.canRemember === undefined) {
+      try { shell.canRemember = Boolean((await nipa('GET', '/config')).canRemember); } catch { shell.canRemember = false; }
+    }
     const d = await nipa('GET', '/projects');
     shell.projects = d.projects;
     shell.envErrors = d.envErrors || [];
@@ -125,8 +128,23 @@ function renderHome() {
   $('#credFormTitle').textContent = shell.projects.length ? 'เพิ่ม project' : 'เชื่อมต่อ project';
   const grid = $('#projGrid');
   // credential ใน .env ที่เชื่อมต่อไม่ได้ — แจ้งไว้เหนือรายการ
-  const envErr = (shell.envErrors || []).map((e) => callout('warn', `เชื่อมต่อ ${e.name} จาก .env ไม่ได้: ${e.error}`));
+  const envErr = (shell.envErrors || []).map((e) => {
+    if (!e.saved) return callout('warn', `เชื่อมต่อ ${e.name} จาก .env ไม่ได้: ${e.error}`);
+    const box = callout('warn', `เชื่อมต่อ project ที่บันทึกไว้ไม่ได้ (${e.name.replace(/^บันทึกไว้: /, '')}): ${e.error}`);
+    box.append(' ', h('button', {
+      type: 'button', class: 'text-btn', onclick: async () => {
+        try { await nipa('DELETE', `/saved/${encodeURIComponent(e.credId)}`); toast('ลืมรายการที่บันทึกไว้แล้ว — เชื่อมต่อใหม่ได้ด้วย credential ใหม่'); } catch (ex) { toast(ex.message); }
+        await loadProjectList();
+        renderHome();
+      },
+    }, 'ลืมรายการนี้'));
+    return box;
+  });
   $('#projEnvErrors').replaceChildren(...envErr);
+  $('#credRememberRow').hidden = !shell.canRemember;
+  $('#credNote').textContent = shell.canRemember
+    ? '1 Application Credential = 1 project · secret ไม่ถูกส่งกลับมาที่เบราว์เซอร์ · ถ้าติ๊ก “จำไว้” จะเก็บในเครื่องนี้แบบเข้ารหัสด้วย Windows (ถอดรหัสได้เฉพาะบัญชีผู้ใช้นี้) ลบได้ด้วยปุ่มตัดการเชื่อมต่อ'
+    : '1 Application Credential = 1 project · secret ไม่ถูกส่งกลับมาที่เบราว์เซอร์ · เครื่อง/โหมดนี้เข้ารหัสเก็บไม่ได้ จึงอยู่ใน memory ของโปรแกรมและหายเมื่อปิดโปรแกรม';
   if (!shell.projects.length) {
     grid.replaceChildren(h('li', { class: 'proj-empty' },
       h('div', { class: 'sg-empty-icon', html: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>' }),
@@ -166,9 +184,9 @@ $('#credForm').addEventListener('submit', async (e) => {
   const btn = $('#btnConnect');
   setBusy(btn, true, 'กำลังเชื่อมต่อ...');
   try {
-    const d = await nipa('POST', '/projects', { credId: f.elements.credId.value.trim(), credSecret: f.elements.credSecret.value });
+    const d = await nipa('POST', '/projects', { credId: f.elements.credId.value.trim(), credSecret: f.elements.credSecret.value, remember: f.elements.remember.checked });
     f.reset();
-    toast(d.replaced ? `อัปเดต credential ของ ${d.project.name} แล้ว` : `เชื่อมต่อ ${d.project.name} แล้ว`);
+    toast(`${d.replaced ? `อัปเดต credential ของ ${d.project.name} แล้ว` : `เชื่อมต่อ ${d.project.name} แล้ว`}${d.remembered ? ' · จำไว้ในเครื่องแล้ว' : ''}`);
     await loadProjectList();
     location.hash = projectHref(d.project.id);
   } catch (ex) {
@@ -249,7 +267,7 @@ function forgetProjectState(pid) {
 export async function disconnectProject(p) {
   const ok = await ask({
     title: `ตัดการเชื่อมต่อ ${p.name}?`,
-    body: [h('p', {}, 'ลบ credential ออกจาก session นี้ และยกเลิก token ที่ใช้อยู่ — ต้องกรอก secret ใหม่ถ้าจะใช้อีก')],
+    body: [h('p', {}, 'ลบ credential ออกจากโปรแกรมนี้ (รวมที่จำไว้ในเครื่อง) และยกเลิก token ที่ใช้อยู่ — ต้องกรอก secret ใหม่ถ้าจะใช้อีก')],
     ok: 'ตัดการเชื่อมต่อ',
   });
   if (!ok) return;
@@ -533,7 +551,104 @@ function setupAppWindow() {
   win.isMaximized().then((max) => { paint(max); $('#winCtl').hidden = false; }).catch(() => { /* รุ่นเก่า — ใช้ปุ่มของ Windows ต่อไป */ });
 }
 
+// ------------------------------------------------------------ แถบบนตรึงตลอด
+// ความสูงเปลี่ยนตามความกว้างจอ (จอแคบตัดเป็นหลายแถว) — วัดแล้วใส่ --topbar-h ให้ของที่ sticky อื่น (เมนูตั้งค่า ฯลฯ) เริ่มใต้แถบ
+function trackTopbarHeight() {
+  const bar = $('.topbar');
+  const set = () => document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
+  new ResizeObserver(set).observe(bar);
+  set();
+}
+
 // ------------------------------------------------------------ อัปเดตโปรแกรม
+// ------------------------------------------------------------ ความคืบหน้าการอัปเดต
+// ขั้นตอนจริง: ดาวน์โหลด → ตรวจไฟล์ → Setup แตกไฟล์ (~30 วินาที) → ตัวติดตั้งปิดแอปนี้เอง ติดตั้งทับ แล้วเปิดแอปใหม่
+// แอปนี้เปิดค้างไว้จนตัวติดตั้งปิดให้ — เห็นความคืบหน้าตลอด (หน้าต่างตัวติดตั้งจะขึ้นมาเองตอนเริ่มติดตั้ง)
+const UPD_STEPS = ['ดาวน์โหลดตัวติดตั้ง', 'ตรวจความถูกต้องของไฟล์', 'เตรียมตัวติดตั้ง (แตกไฟล์)', 'ติดตั้ง แล้วเปิดโปรแกรมใหม่'];
+const mbText = (n) => `${(n / 1048576).toFixed(1)} MB`;
+let updTimer = null;
+let updSeen = null; // ขั้นล่าสุดที่เคยเห็น — ใช้ตอน server หายไป (= ตัวติดตั้งปิดแอปแล้ว)
+
+function renderUpdateProgress(p, lost, failed = false) {
+  const stageIdx = { downloading: 0, verifying: 1, extracting: 2 };
+  const idx = lost ? 3 : (stageIdx[p.stage] ?? 0);
+  const pct = p.total ? Math.min(100, Math.round((p.received / p.total) * 100)) : 0;
+  const secs = p.extractingAt ? Math.max(0, Math.round((p.now - p.extractingAt) / 1000)) : 0;
+  const note = [
+    p.total ? `${mbText(p.received)} / ${mbText(p.total)} · ${pct}%` : mbText(p.received || 0),
+    'ตรวจ sha256 เทียบกับ release',
+    `ผ่านไป ${secs} วินาที (ปกติราว 30 วินาที) — หน้าต่างติดตั้งจะขึ้นมาเอง`,
+    'โปรแกรมนี้จะปิดตัวเองและเปิดใหม่อัตโนมัติ · ข้อมูลและ project ที่จำไว้ยังอยู่ครบ',
+  ];
+  $('#updSteps').replaceChildren(...UPD_STEPS.map((label, i) => h('li', { class: `upd-step${i < idx ? ' done' : i === idx ? (failed ? ' fail' : ' active') : ''}` },
+    h('i', { class: 'upd-dot' }, i < idx ? icon('check') : i === idx ? (failed ? icon('x') : h('span', { class: 'spin' })) : null),
+    h('span', {}, h('b', {}, label), i === idx ? h('small', {}, note[i]) : null))));
+  const bar = $('#updBar');
+  bar.classList.toggle('indeterminate', idx >= 2);
+  $('#updFill').style.width = idx === 0 ? `${pct}%` : idx === 1 ? '100%' : '';
+}
+
+function stopUpdatePolling() { clearInterval(updTimer); updTimer = null; }
+
+async function pollUpdateProgress() {
+  let p = null;
+  try {
+    const res = await fetch('/api/update/progress', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    p = await res.json();
+  } catch {
+    // ตอบไม่ได้ = โปรแกรมกำลังถูกตัวติดตั้งปิด (ถ้าเคยเห็นว่ากำลังแตกไฟล์แล้ว) — บอกผู้ใช้ว่าอยู่ขั้นติดตั้ง
+    if (updSeen === 'extracting') { renderUpdateProgress({ now: Date.now() }, true); $('#updHint').textContent = 'กำลังติดตั้ง — โปรแกรมกำลังปิดและจะเปิดใหม่เอง ดูความคืบหน้าที่หน้าต่างติดตั้ง'; }
+    return;
+  }
+  const prevStage = updSeen;
+  updSeen = p.stage;
+  if (p.stage === 'failed') {
+    updSeen = prevStage;
+    stopUpdatePolling();
+    renderUpdateProgress({ ...p, stage: updSeen && updSeen !== 'failed' ? updSeen : 'downloading' }, false, true); // ทำเครื่องหมาย ✕ ที่ขั้นที่ล้ม
+    $('#updTitle').textContent = 'อัปเดตไม่สำเร็จ';
+    $('#updError').textContent = p.error || 'ไม่ทราบสาเหตุ';
+    $('#updError').hidden = false;
+    $('#updActions').hidden = false;
+    $('#updBar').hidden = true;
+    $('#updHint').textContent = 'โปรแกรมเดิมยังใช้งานได้ตามปกติ — ลองอีกครั้ง หรือดาวน์โหลดตัวติดตั้งจากหน้า release ด้วยตัวเอง';
+    return;
+  }
+  renderUpdateProgress(p, false);
+  $('#updHint').textContent = p.stage === 'extracting' ? 'อย่าปิดโปรแกรมนี้ — ตัวติดตั้งจะปิดให้เองเมื่อพร้อม' : '';
+}
+
+async function openUpdateProgress(u) {
+  const ov = $('#updOverlay');
+  $('#updTitle').textContent = 'กำลังอัปเดตโปรแกรม';
+  $('#updVer').textContent = `${u.current}  →  ${u.latest}`;
+  $('#updError').hidden = true;
+  $('#updActions').hidden = true;
+  $('#updBar').hidden = false;
+  $('#updHint').textContent = '';
+  updSeen = null;
+  ov.hidden = false;
+  renderUpdateProgress({ stage: 'downloading', received: 0, total: 0, now: Date.now() }, false);
+  try {
+    await api('/api/update/install', {});
+  } catch (e) {
+    $('#updTitle').textContent = 'อัปเดตไม่สำเร็จ';
+    $('#updError').textContent = e.message;
+    $('#updError').hidden = false;
+    $('#updActions').hidden = false;
+    $('#updBar').hidden = true;
+    $('#updRetry').onclick = () => openUpdateProgress(u);
+    $('#updClose').onclick = () => { ov.hidden = true; };
+    return;
+  }
+  $('#updRetry').onclick = () => { stopUpdatePolling(); openUpdateProgress(u); };
+  $('#updClose').onclick = () => { stopUpdatePolling(); ov.hidden = true; };
+  stopUpdatePolling();
+  updTimer = setInterval(pollUpdateProgress, 500);
+  pollUpdateProgress();
+}
+
 async function checkUpdate() {
   const chip = $('#updateChip');
   let u;
@@ -545,20 +660,13 @@ async function checkUpdate() {
   chip.onclick = async () => {
     if (!u.canInstall) { window.open(u.page, '_blank', 'noopener'); return; }
     if (!(await ask({ title: `อัปเดตเป็น ${u.latest}?`, body: 'โปรแกรมจะปิดแล้วเปิดใหม่เองหลังติดตั้งเสร็จ — งานติดตั้งที่ค้างอยู่จะถูกยกเลิก', ok: 'อัปเดต' }))) return;
-    setBusy(chip, true);
-    try {
-      await api('/api/update/install', {});
-      chip.textContent = 'กำลังอัปเดต…';
-      toast('กำลังติดตั้งเวอร์ชันใหม่ — โปรแกรมจะเปิดใหม่เอง');
-    } catch (e) {
-      setBusy(chip, false);
-      toast(e.message);
-    }
+    openUpdateProgress(u);
   };
 }
 
 // ------------------------------------------------------------ init
 keepPresence();
+trackTopbarHeight();
 vpnStart();
 setupSettingsUi();
 setupAppWindow();

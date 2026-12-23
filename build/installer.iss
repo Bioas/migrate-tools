@@ -47,6 +47,7 @@ begin
   Args := '--installer';
   if WizardSilent then Args := Args + ' --silent';
   if ExpandConstant('{param:launch|0}') = '1' then Args := Args + ' --launch';
+  if ExpandConstant('{param:update|0}') = '1' then Args := Args + ' --update';
   Value := ExpandConstant('{param:dir|}');
   if Value <> '' then Args := Args + ' "--dir=' + Value + '"';
   Value := ExpandConstant('{param:log|}');

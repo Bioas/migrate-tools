@@ -85,6 +85,16 @@ async function stopRunning(dir) {
   );
 }
 
+/** เวอร์ชันที่ติดตั้งอยู่ก่อนหน้า (รวมรุ่นก่อนเปลี่ยนชื่อ) — ไม่มี = ติดตั้งครั้งแรก */
+async function previousVersion() {
+  for (const key of [UNINSTALL_KEY, LEGACY_KEY]) {
+    const r = await run('reg', ['query', key, '/v', 'DisplayVersion']);
+    const m = /DisplayVersion\s+REG_SZ\s+(\S+)/.exec(r.out);
+    if (m) return m[1];
+  }
+  return '';
+}
+
 const startMenuLink = (name = PRODUCT) => path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${name}.lnk`);
 const desktopLink = (name = PRODUCT) => path.join(app.getPath('desktop'), `${name}.lnk`);
 
@@ -152,8 +162,10 @@ async function doInstall(opts, progress) {
   const total = files.reduce((n, f) => n + f.size, 0);
   if ((await freeBytes(target)) < total) throw new Error('Not enough free disk space.');
 
-  progress(0, 'Preparing…');
+  progress(1, 'Preparing…');
+  progress(3, 'Closing the running app…');
   await stopRunning(target);
+  progress(6, 'Removing the old version…');
   if (fs.existsSync(target)) { // ติดตั้งทับ: ล้างของเก่า เก็บ .env ไว้
     for (const name of fs.readdirSync(target)) {
       if (name !== '.env') fs.rmSync(path.join(target, name), { recursive: true, force: true });
@@ -170,7 +182,7 @@ async function doInstall(opts, progress) {
     done += f.size;
     if (Date.now() - last > 80) {
       last = Date.now();
-      progress(Math.round((done / total) * 90), 'Installing…');
+      progress(8 + Math.round((done / total) * 82), 'Installing files…');
     }
   }
 
@@ -236,10 +248,10 @@ function launchApp(target) {
   spawn(path.join(target, EXE), [], { detached: true, stdio: 'ignore', cwd: target }).unref();
 }
 
-function createWindow(mode, getTarget) {
+function createWindow(mode, getTarget, update = false) {
   const win = new BrowserWindow({
     width: 800, height: 600, resizable: false, maximizable: false, fullscreenable: false,
-    frame: false, transparent: true, show: false, title: `${PRODUCT} ${mode === 'uninstall' ? 'Uninstall' : 'Setup'}`,
+    frame: false, transparent: true, show: false, title: `${PRODUCT} ${mode === 'uninstall' ? 'Uninstall' : update ? 'Update' : 'Setup'}`,
     icon: path.join(__dirname, '..', 'public', 'app-icon.ico'),
     webPreferences: { preload: path.join(__dirname, 'installer', 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
@@ -254,7 +266,7 @@ function createWindow(mode, getTarget) {
   ipcMain.handle('setup:info', async () => {
     const dir = mode === 'uninstall' ? SOURCE : resolveTarget((await installedLocation()) || defaultDir());
     const required = walk(SOURCE).reduce((n, f) => n + f.size, 0);
-    return { mode, name: PRODUCT, version: app.getVersion(), dir, required, available: await freeBytes(dir) };
+    return { mode, update, from: update ? await previousVersion() : '', name: PRODUCT, version: app.getVersion(), dir, required, available: await freeBytes(dir) };
   });
   ipcMain.handle('setup:choose', async () => {
     const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], title: 'Choose install location' });
@@ -291,9 +303,12 @@ function start(mode, args) {
   app.setPath('userData', path.join(os.tmpdir(), `nipa-setup-${process.pid}`)); // ไม่ปนกับ profile ของแอป
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => { try { fs.rmSync(app.getPath('userData'), { recursive: true, force: true }); } catch { /* ignore */ } });
+  // โหมดอัปเดต: เปิดจากปุ่มอัปเดตในแอป (--update) หรือแอปรุ่นเก่าที่ส่ง /VERYSILENT พร้อม /launch=1 (เดิมเงียบสนิท ผู้ใช้เห็นแอปหายไปเฉย ๆ)
+  // → แสดงหน้าความคืบหน้า เริ่มเองไม่ต้องกด แล้วเปิดแอปใหม่เอง · /VERYSILENT เฉย ๆ (ไม่มี launch) ยังเงียบเหมือนเดิม
+  const update = mode === 'install' && Boolean(args.update || (args.silent && args.launch));
   app.whenReady().then(async () => {
-    if (!args.silent) {
-      createWindow(mode, {});
+    if (!args.silent || update) {
+      createWindow(mode, {}, update);
       return;
     }
     try {
@@ -310,4 +325,4 @@ function start(mode, args) {
   });
 }
 
-module.exports = { start, _test: { removeLegacy } }; // _test: ใช้ในชุดทดสอบการล้างของเก่า
+module.exports = { start, _test: { removeLegacy, previousVersion } }; // _test: ใช้ในชุดทดสอบการล้างของเก่า

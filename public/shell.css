@@ -526,3 +526,44 @@ button.role-pill:hover, button.role-pill.on { box-shadow: inset 0 0 0 1px curren
 .cfg-io { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, #e5e7eb); display: grid; gap: 8px; }
 .cfg-io-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 
+
+/* ---------- ความคืบหน้าการอัปเดต ---------- */
+.upd-overlay { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 24px; background: rgba(10, 12, 16, .45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); -webkit-app-region: no-drag; }
+.upd-overlay[hidden] { display: none; }
+.upd-card { width: min(540px, 100%); padding: 28px 30px 24px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow); display: grid; gap: 14px; }
+.upd-card h2 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.upd-ver { margin: -6px 0 2px; color: var(--text-2); font: 600 15px var(--mono, monospace); }
+.upd-steps { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
+.upd-step { display: flex; gap: 12px; align-items: flex-start; color: var(--muted); }
+.upd-step b { font-weight: 600; font-size: 14px; display: block; }
+.upd-step small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.upd-step.active { color: var(--text); }
+.upd-step.done { color: var(--text-2); }
+.upd-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line-strong); background: transparent; }
+.upd-dot svg { width: 13px; height: 13px; stroke-width: 2.6; }
+.upd-step.done .upd-dot { background: var(--ok); border-color: var(--ok); color: #fff; }
+.upd-step.active .upd-dot { border-color: var(--accent); }
+.upd-step.fail { color: var(--text); }
+.upd-step.fail .upd-dot { border-color: var(--fail); color: var(--fail); }
+.upd-step.fail .upd-dot svg { width: 12px; height: 12px; stroke-width: 2.6; }
+.upd-bar { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; position: relative; }
+.upd-bar[hidden] { display: none; }
+.upd-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--accent); transition: width .25s ease; }
+.upd-bar.indeterminate i { width: 38%; position: absolute; animation: upd-slide 1.3s ease-in-out infinite; }
+@keyframes upd-slide { from { left: -40%; } to { left: 102%; } }
+.upd-hint { margin: 0; color: var(--muted); font-size: 12.5px; min-height: 1.4em; }
+.upd-error { padding: 10px 12px; border-radius: 10px; background: var(--fail-soft); color: var(--fail); font-size: 13px; overflow-wrap: anywhere; }
+.upd-error[hidden], .upd-actions[hidden] { display: none; }
+.upd-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---------- ช่องติ๊ก "จำ project ไว้ในเครื่อง" ---------- */
+.check-line { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 13px; color: var(--text-2); }
+.check-line input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); flex: none; padding: 0; }
+.check-line small { display: block; color: var(--muted); font-size: 12px; }
+.check-line[hidden] { display: none; }
+
+/* ---------- Agent 2 ผ่าน proxy กลาง ---------- */
+.zh-toggle.cproxy { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.zh-toggle.cproxy:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.zh-toggle.cproxy:has(input:disabled) { opacity: .6; cursor: not-allowed; }
+.field input.locked, .zh-fields input.locked { background: var(--surface-3); color: var(--text-2); border-style: dashed; cursor: not-allowed; }

@@ -121,6 +121,19 @@ body { background: var(--bg); background-image: none; isolation: isolate; }
    ไม่ตัดบรรทัดจนกว่าจอจะแคบ (≤1180px) — ก่อนหน้านั้นให้ชื่อ project ย่อด้วย … แทน */
 :root { --topbar-gap: 12px; }
 .topbar { flex-wrap: nowrap; justify-content: flex-start; gap: 10px; padding: var(--topbar-gap) 0 14px; }
+/* แถบบนตรึงที่ขอบบนตลอดเวลาเลื่อน — ความสูงจริงถูกวัดใส่ --topbar-h (shell.js) ให้ของที่ sticky อื่นหลบ */
+:root { --topbar-h: 70px; }
+html { scroll-padding-top: calc(var(--topbar-h) + 12px); }
+.topbar { position: sticky; top: 0; z-index: 30; isolation: isolate; }
+.topbar::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; top: 0; bottom: -10px; left: 50%; width: 100vw; transform: translateX(-50%);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 88%, transparent) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 70%, transparent 100%);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent);
+}
+/* ของที่ sticky ตรงขอบบนอยู่แล้ว ต้องเริ่มใต้แถบบน */
+.set-nav, .connect-card { top: calc(var(--topbar-h) + 12px); }
+.sg-side { top: calc(var(--topbar-h) + 12px); max-height: calc(100vh - var(--topbar-h) - 24px); }
 .brand, .crumbs, .views, .top-actions, .win-ctl {
   display: flex; align-items: center; flex: none; height: 44px; padding: 0 5px;
   background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
@@ -128,8 +141,8 @@ body { background: var(--bg); background-image: none; isolation: isolate; }
   border-radius: 999px;
 }
 .brand { padding: 0 16px 0 5px; gap: 10px; }
-.mark { width: 34px; height: 34px; border-radius: 50%; box-shadow: none; background: var(--accent); color: var(--accent-ink); }
-.mark svg { width: 18px; height: 18px; }
+.mark { width: 34px; height: 34px; border-radius: 9px; background: none; color: inherit; box-shadow: 0 3px 8px -3px rgba(0, 0, 0, .5); }
+.mark img { display: block; width: 100%; height: 100%; border-radius: 9px; }
 .brand-text b { font-size: 15px; white-space: nowrap; }
 
 .crumbs { flex: 0 1 auto; min-width: 0; margin-left: 0; gap: 2px; }
