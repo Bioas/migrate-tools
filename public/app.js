@@ -181,6 +181,9 @@ function applyZabbixDefaults(pid) {
   view.probe = null;
   $('#probeCard').hidden = true;
   applyZabbixHostDefaults();
+  cproxy.prev = null; // form.reset() ล้างช่องที่เคยจำไว้แล้ว
+  $('#useProxy').checked = Boolean(z.useCentralProxy && centralProxy().host);
+  syncCentralProxy();
   syncForm();
   syncVerChips();
 }
@@ -246,6 +249,54 @@ function applyZabbixHostDefaults() {
 }
 
 function syncZabbixHost() { $('#zhFields').hidden = !$('#zhCreate').checked; }
+
+// ------------------------------------------------------------ Agent 2 ผ่าน proxy กลาง
+// เปิดแล้ว: Server / ServerActive = ที่อยู่ proxy กลาง (ไม่ต้องกรอก) และ host ที่สร้างใน Zabbix ตั้งให้ monitor ผ่าน proxy ชื่อนั้น
+// ช่องที่ถูกล็อกเป็น readOnly (ไม่ใช่ disabled — envValues() ข้าม input ที่ disabled) · ปิดแล้วคืนค่าที่ผู้ใช้กรอกไว้เดิม
+const cproxy = { prev: null };
+function centralProxy() {
+  const z = effectiveSettings(zb.pid);
+  return { host: String(z.centralProxyHost || '').trim(), name: String(z.centralProxyName || '').trim() };
+}
+
+function renderCentralProxyHint() {
+  const { host, name } = centralProxy();
+  const on = $('#useProxy').checked;
+  $('#useProxyHint').textContent = !host ? 'ตั้งที่อยู่ proxy กลางในหน้าตั้งค่า (Zabbix → Agent 2 ผ่าน proxy กลาง) ก่อน'
+    : !on ? `Server / ServerActive = ${host}${name ? ` · ให้ monitor ผ่าน proxy "${name}"` : ''} — เปิดแล้วไม่ต้องกรอกเอง`
+      : `Server / ServerActive = ${host}${name ? ` · host ใน Zabbix ต้องตั้ง "Monitored by proxy" = ${name}${$('#zhCreate').checked ? ' (ระบบตั้งให้ตอนสร้าง host)' : ' — ติ๊ก “สร้าง host ใน Zabbix” ด้านล่างให้ระบบตั้งให้ หรือตั้งเองใน Zabbix'}` : ''}`;
+}
+
+function syncCentralProxy() {
+  const box = $('#useProxy');
+  const { host, name } = centralProxy();
+  box.disabled = !host;
+  if (!host) box.checked = false;
+  const on = box.checked;
+  const server = form.elements.agent_ZBX_SERVER;
+  const active = form.elements.agent_ZBX_SERVER_ACTIVE;
+  const proxy = $('#zhProxy');
+  if (on) {
+    if (!cproxy.prev) cproxy.prev = { server: server.value, active: active.value, proxy: proxy.value };
+    server.value = host;
+    active.value = host;
+    if (name) proxy.value = name;
+  } else if (cproxy.prev) {
+    server.value = cproxy.prev.server;
+    active.value = cproxy.prev.active;
+    if (proxy.value === name) proxy.value = cproxy.prev.proxy; // ไม่ลบค่า proxy ที่ผู้ใช้พิมพ์เอง
+    cproxy.prev = null;
+  }
+  for (const el of [server, active, proxy]) {
+    el.readOnly = on;
+    el.classList.toggle('locked', on);
+  }
+  renderCentralProxyHint();
+  renderPreview();
+  scheduleWindowsScript();
+}
+$('#useProxy').addEventListener('change', syncCentralProxy);
+$('#zhCreate').addEventListener('change', renderCentralProxyHint);
 
 async function loadZbxCatalog() {
   if (zhCatalog) return;

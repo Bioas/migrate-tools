@@ -116,7 +116,7 @@ export const callout = (kind, text) => h('div', { class: `callout ${kind}` }, ic
 export const shell = { projects: [], settings: null, system: null, page: null, pid: null };
 // ใช้เมื่อโหลดค่าตั้งค่าจาก server ไม่ได้
 export const FALLBACK_SETTINGS = {
-  zabbix: { service: 'agent', version: '7.0', sshUser: 'ubuntu', sshPort: 22, agentServer: '', agentServerActive: '', firewall: 'auto', proxyServer: 'stargazer.nipa.cloud', proxyMode: 'active', encryption: 'psk' },
+  zabbix: { service: 'agent', version: '7.0', sshUser: 'ubuntu', sshPort: 22, agentServer: '', agentServerActive: '', firewall: 'auto', useCentralProxy: false, centralProxyHost: '202.94.168.100', centralProxyName: 'zabbix-proxy-01', proxyServer: 'stargazer.nipa.cloud', proxyMode: 'active', encryption: 'psk' },
   vm: { ipPreference: 'private', hideStopped: false },
   projects: {},
 };
