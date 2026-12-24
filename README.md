@@ -37,7 +37,7 @@ npm run build:installer    # ห่อเป็น distMigrationTools-Setup-<เ
 
 - โหลด `MigrationTools-<เวอร์ชัน>-mac-arm64.dmg` (Apple Silicon: M1/M2/M3/M4) หรือ `-mac-x64.dmg` (Intel) จาก GitHub Releases → เปิด .dmg → ลาก **Migration tools** ไปที่ **Applications**
 - แอปเซ็นแบบ ad-hoc เท่านั้น (ไม่มี Apple Developer ID / notarization) ครั้งแรก macOS จะบล็อก "cannot be opened…" → **คลิกขวาที่แอป → Open → Open** หรือสั่ง `xattr -dr com.apple.quarantine "/Applications/Migration tools.app"` (ทำครั้งเดียว)
-- ข้อมูล: `~/Library/Application Support/Migration tools` (`projects.json`, ไฟล์ `.env` ใช้ที่นี่) · โปรเจกต์ที่บันทึกไว้เข้ารหัสด้วย Keychain (ครั้งแรกอาจมีหน้าต่างขอสิทธิ์ ให้กด Allow)
+- ข้อมูล: `~/Library/Application Support/Migration tools` (`projects.json`, ไฟล์ `.env` ใช้ที่นี่) · โปรเจกต์ที่บันทึกไว้เข้ารหัสด้วยกุญแจในไฟล์ `projects.key` (ไม่ใช้ Keychain จึงไม่ถามรหัสผ่านหลังอัปเดต แต่ใครอ่านไฟล์ในบัญชีนี้ได้ก็ถอดรหัสได้ — ควรเปิด FileVault) · อัปเดตจากรุ่นที่ใช้ Keychain จะถามครั้งสุดท้ายหนึ่งครั้งเพื่อย้ายข้อมูล
 - อัปเดตในแอปใช้ได้เหมือน Windows: โหลด `.zip` ของ arch ตัวเอง → แตกไฟล์ → สลับ `.app` เดิม (ถ้าสลับไม่สำเร็จจะคืนตัวเก่าและเปิดให้) — ต้องวางแอปไว้ในโฟลเดอร์ที่เขียนได้ (เช่น `/Applications`) และไม่ได้เปิดจากใน .dmg โดยตรง
 - สร้างเอง (ต้องรันบน macOS หรือใช้ GitHub Actions `.github/workflows/macos.yml`):
 
@@ -248,7 +248,7 @@ Windows image ของ Nipa ไม่ได้เปิด SSH หรือ Win
 
 - หน้า **VM** มีส่วน **Quota ของ project** (พับเก็บได้) แสดง ใช้อยู่ / โควตา ของ Compute, Network, Volume อ่านด้วย Application Credential ของ project
 - การปรับค่าต้องตั้งค่า **เครื่อง admin** ก่อน (เหมือนการเพิ่ม user): โปรแกรมรัน `openstack quota set` ผ่าน SSH โดยแสดงรายการและคำสั่งให้ยืนยันก่อน แล้วอ่านค่าใหม่มาตรวจ
-- **project อื่น** ที่ไม่ได้เชื่อมต่อ: ปุ่ม "ปรับ quota ของ project อื่น" (หน้าแรก / หน้า VM) กรอก project ID หรือชื่อ แล้วอ่านและปรับผ่านเครื่อง admin ทั้งหมด
+- **project อื่น** ที่ไม่ได้เชื่อมต่อ: ปุ่ม "ปรับ quota" ในกลุ่ม "project อื่น" บนแถบบนของหน้าแรก หรือในหน้า VM (กลุ่มเดียวกันมีปุ่ม "เพิ่ม user") กรอก project ID หรือชื่อ (ไม่ต้องใส่ domain) แล้วอ่านและปรับผ่านเครื่อง admin ทั้งหมด
 - ลดต่ำกว่าที่ใช้อยู่ไม่ได้ · เลือก "ไม่จำกัด" ได้ · RAM กรอกเป็น GB
 - ยังไม่รองรับ Object Storage และรายการเฉพาะของ Nipa (ถ้าระบบส่งมาใน quota ของ Network จะแสดงให้ดูอย่างเดียว)
 

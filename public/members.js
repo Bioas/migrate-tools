@@ -478,7 +478,7 @@ function userPicker({ initial = '', domain, members = [], fallback = () => null,
 
 // ------------------------------------------------------------ เพิ่ม user (หลายคน หลาย role ในครั้งเดียว)
 // other = true: project ใดก็ได้ (ระบุ ID / ชื่อ) — ไม่ต้องเชื่อมต่อ project นั้นในเว็บ
-async function openAddMembers({ other = false, prev = {} } = {}) {
+async function openAddMembers({ other = false, prev = {}, from = null } = {}) {
   const d = mem.data;
   if (!other && (!d || !mem.pid)) return;
   let roles = (d && d.roles) || [];
@@ -524,7 +524,7 @@ async function openAddMembers({ other = false, prev = {} } = {}) {
   const list = people.values();
   const bad = list.filter((e) => !EMAIL_OK.test(e));
   const state = { project: other ? project.value.trim() : null, projectDomain: other ? projectDomain.value.trim() : null, emailText: people.text(), roles: picks.values() };
-  const again = (msg) => { toast(msg); openAddMembers({ other, prev: state }); };
+  const again = (msg) => { toast(msg); openAddMembers({ other, prev: state, from }); };
   if (other && !state.project) return again('กรอก project ID หรือชื่อ project');
   if (!list.length) return again('ยังไม่ได้เลือกผู้ใช้');
   if (bad.length) return again(`email ไม่ถูกต้อง: ${bad[0]}`);
@@ -534,7 +534,7 @@ async function openAddMembers({ other = false, prev = {} } = {}) {
   const payload = { emails: list, roles: state.roles, ...(other ? { project: state.project, projectDomain: state.projectDomain } : {}) };
   const base = other ? '/admin/member' : `/${encodeURIComponent(mem.pid)}/members/`;
   const url = (step) => (other ? `${base}-${step}` : `${base}${step}`);
-  const btn = other ? $('#memAddOther') : $('#memAdd');
+  const btn = from || (other ? $('#memAddOther') : $('#memAdd'));
 
   // ตรวจ
   setBusy(btn, true, 'กำลังตรวจ...');
@@ -543,7 +543,7 @@ async function openAddMembers({ other = false, prev = {} } = {}) {
   try { plan = await nipa('POST', url('check'), payload); } catch (e) {
     setBusy(btn, false);
     const v = await choose({ title: 'ตรวจไม่สำเร็จ', body: [callout('fail', e.message)], ok: 'ปิด', alt: 'กลับไปแก้ไข' });
-    if (v === 'alt') openAddMembers({ other, prev: state });
+    if (v === 'alt') openAddMembers({ other, prev: state, from });
     return;
   }
   setBusy(btn, false);
@@ -569,11 +569,11 @@ async function openAddMembers({ other = false, prev = {} } = {}) {
   ];
   if (!ready.length) {
     const v = await choose({ title: 'ไม่มีอะไรต้องเพิ่ม', body, ok: 'ปิด', alt: 'กลับไปแก้ไข', wide: true });
-    if (v === 'alt') openAddMembers({ other, prev: state });
+    if (v === 'alt') openAddMembers({ other, prev: state, from });
     return;
   }
   const go = await choose({ title: `เพิ่ม ${nRoles} role ให้ ${ready.length} คน?`, body, ok: 'ยืนยัน เพิ่ม role', alt: 'กลับไปแก้ไข', wide: true });
-  if (go === 'alt') { openAddMembers({ other, prev: state }); return; }
+  if (go === 'alt') { openAddMembers({ other, prev: state, from }); return; }
   if (go !== 'ok') return;
 
   // เพิ่ม — ส่งเฉพาะคนที่พร้อม (server ตรวจซ้ำอีกครั้งก่อนรัน)
@@ -609,7 +609,7 @@ async function openAddMembers({ other = false, prev = {} } = {}) {
     alt: retry.length ? `แก้ไขแล้วลองใหม่ (${retry.length} คน)` : null,
     wide: true,
   });
-  if (v === 'alt') openAddMembers({ other, prev: { ...state, emailText: retry.join('\n') } });
+  if (v === 'alt') openAddMembers({ other, from, prev: { ...state, emailText: retry.join('\n') } });
 }
 
 // ------------------------------------------------------------ แก้ role / เอาออก
@@ -706,3 +706,5 @@ $('#memRefresh').addEventListener('click', loadMembers);
 $('#memExport').addEventListener('click', exportMembers);
 $('#memAdd').addEventListener('click', () => (canAdmin() ? openAddMembers() : adminNeeded()));
 $('#memAddOther').addEventListener('click', () => (canAdmin() ? openAddMembers({ other: true }) : adminNeeded()));
+// หน้าแรกยังไม่มีข้อมูลสมาชิก (mem.data) — ดูจากการตั้งค่าเครื่อง admin แทน
+$('#memOtherHome').addEventListener('click', (e) => (adminMissing().length ? adminNeeded() : openAddMembers({ other: true, from: e.currentTarget })));

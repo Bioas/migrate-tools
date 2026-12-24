@@ -40,6 +40,15 @@
     </label>
     <span class="crumb crumb-here" id="crumbHere" hidden></span>
   </nav>
+  <div class="admin-nav" id="adminNav" role="group" aria-label="project อื่น (ผ่านเครื่อง admin)" hidden>
+    <span class="admin-nav-label" aria-hidden="true">project อื่น</span>
+    <button type="button" id="qtOtherHome" data-vpn="quota.edit" title="ปรับ quota ของ project อื่น ผ่านเครื่อง admin · ไม่ต้องใช้ Application Credential">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>ปรับ quota</span>
+    </button>
+    <button type="button" id="memOtherHome" data-vpn="members.add" title="เพิ่ม user ให้ project อื่น ผ่านเครื่อง admin · ไม่ต้องใช้ Application Credential">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/></svg><span>เพิ่ม user</span>
+    </button>
+  </div>
   <nav class="views" id="projTabs" aria-label="เมนูของ project" hidden>
     <a href="#" data-tab="vms">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>VM
@@ -88,7 +97,6 @@
     <section class="proj-cards" aria-label="Project ที่เชื่อมต่อแล้ว">
       <div id="projEnvErrors" class="proj-env-errors"></div>
       <ul class="proj-grid" id="projGrid"></ul>
-      <div><button type="button" class="btn btn-ghost btn-sm" id="qtOtherHome">ปรับ quota ของ project อื่น (เครื่อง admin)</button></div>
     </section>
 
     <section class="card-plain connect-card" aria-label="เชื่อมต่อ project">

@@ -254,11 +254,9 @@ async function confirmAndApply(ctx, plan) {
 // ------------------------------------------------------------ project อื่น (ไม่ต้องมี Application Credential — ใช้เครื่อง admin)
 async function openOtherQuota(btn) {
   let project = '';
-  let domain = 'nipacloud';
   let error = null;
   for (;;) {
     const pInput = h('input', { type: 'text', class: 'mono-input', value: project, placeholder: 'เช่น 834995e7… หรือ operations_engineer', spellcheck: 'false', autocomplete: 'off' });
-    const dInput = h('input', { type: 'text', class: 'mono-input', value: domain, spellcheck: 'false', autocomplete: 'off' });
     const go = await choose({
       title: 'ปรับ quota ของ project อื่น',
       ok: 'ดูโควตา',
@@ -267,16 +265,14 @@ async function openOtherQuota(btn) {
         error ? callout('fail', error) : null,
         h('p', { class: 'hint' }, 'ใช้เครื่อง admin (ต้องตั้งค่าไว้และต่อ VPN) — ไม่ต้องกรอก Application Credential'),
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Project ID หรือชื่อ'), pInput),
-        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Domain (ใช้เมื่อค้นด้วยชื่อ)'), dInput),
       ],
     });
     if (go !== 'ok') return;
     project = pInput.value.trim();
-    domain = dInput.value.trim() || 'nipacloud';
     if (!project) { error = 'กรอก project ID หรือชื่อ project'; continue; }
     let d;
     setBusy(btn, true, 'กำลังอ่านโควตา...');
-    try { d = await nipa('POST', '/admin/quota/lookup', { project, projectDomain: domain }); } catch (e) { error = e.message; continue; } finally { setBusy(btn, false); }
+    try { d = await nipa('POST', '/admin/quota/lookup', { project }); } catch (e) { error = e.message; continue; } finally { setBusy(btn, false); }
     await editQuota({
       title: d.project.name,
       base: '/admin/quota',

@@ -109,6 +109,7 @@ function renderTopbar() {
   $('#crumbHere').textContent = 'ตั้งค่า';
   $('#projSwitchWrap').hidden = !inProj;
   $('#projTabs').hidden = !inProj;
+  $('#adminNav').hidden = shell.page !== 'home';
   $('#settingsLink').classList.toggle('on', shell.page === 'settings');
   if (inProj) {
     const sel = $('#projSwitch');
@@ -143,7 +144,7 @@ function renderHome() {
   $('#projEnvErrors').replaceChildren(...envErr);
   $('#credRememberRow').hidden = !shell.canRemember;
   $('#credNote').textContent = shell.canRemember
-    ? '1 Application Credential = 1 project · secret ไม่ถูกส่งกลับมาที่เบราว์เซอร์ · ถ้าติ๊ก “จำไว้” จะเก็บในเครื่องนี้แบบเข้ารหัสด้วย Windows (ถอดรหัสได้เฉพาะบัญชีผู้ใช้นี้) ลบได้ด้วยปุ่มตัดการเชื่อมต่อ'
+    ? `1 Application Credential = 1 project · secret ไม่ถูกส่งกลับมาที่เบราว์เซอร์ · ถ้าติ๊ก “จำไว้” จะเก็บในเครื่องนี้แบบเข้ารหัส${window.appShell && window.appShell.platform === 'darwin' ? 'ด้วยกุญแจที่เก็บในบัญชีผู้ใช้นี้' : 'ด้วย Windows (ถอดรหัสได้เฉพาะบัญชีผู้ใช้นี้)'} ลบได้ด้วยปุ่มตัดการเชื่อมต่อ`
     : '1 Application Credential = 1 project · secret ไม่ถูกส่งกลับมาที่เบราว์เซอร์ · เครื่อง/โหมดนี้เข้ารหัสเก็บไม่ได้ จึงอยู่ใน memory ของโปรแกรมและหายเมื่อปิดโปรแกรม';
   if (!shell.projects.length) {
     grid.replaceChildren(h('li', { class: 'proj-empty' },
