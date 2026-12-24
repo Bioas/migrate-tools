@@ -1,0 +1,63 @@
+/* หน้า Quota (quota.js) */
+/* พาเนล Quota ในหน้า VM */
+.qt-panel > summary { cursor: pointer; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.qt-panel > summary h2 { font-size: 17px; font-weight: 650; }
+.qt-panel > summary::before { content: '▸'; color: var(--muted); }
+.qt-panel[open] > summary::before { content: '▾'; }
+.qt-panel > * + * { margin-top: 14px; }
+.qt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+.qt-history > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.qt-card { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.qt-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.qt-card-head h3 { font-size: 15px; }
+.qt-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 18px; align-items: end; }
+.qt-item { display: grid; gap: 5px; font-size: 13px; }
+.qt-line { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.qt-val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.qt-bar { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.qt-bar i { display: block; height: 100%; background: var(--accent); }
+.qt-bar.full i { background: var(--fail); }
+.qt-type { border-top: 1px solid var(--line); padding-top: 10px; }
+.qt-type summary { cursor: pointer; font-size: 13px; margin-bottom: 8px; }
+/* หน้าต่างปรับ quota */
+#dlg:has(.qt-form) { width: min(700px, calc(100vw - 24px)); background: var(--bg); overflow-x: hidden; }
+#dlg:has(.qt-form) form, #dlg:has(.qt-form) .dlg-body { grid-template-columns: minmax(0, 1fr); }
+.qt-form { display: grid; gap: 18px; max-height: min(58vh, 560px); overflow-y: auto; padding-right: 4px; }
+.qt-group { display: grid; gap: 8px; }
+.qt-group h4 { font-size: 14px; font-weight: 650; color: var(--text); margin: 0; }
+.qt-rows { display: grid; gap: 8px; }
+.qt-rows h5 { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+.qt-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); transition: border-color .15s; }
+.qt-row.changed { border-color: var(--accent); }
+.qt-row.bad { border-color: var(--fail); }
+.qt-row.bad .qt-info { color: var(--fail); }
+.qt-name { display: grid; gap: 5px; min-width: 0; }
+.qt-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qt-title b { font-size: 14px; color: var(--text); }
+.qt-info { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.qt-delta { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 99px; font-variant-numeric: tabular-nums; }
+.qt-delta[hidden] { display: none; }
+.qt-delta.up { color: var(--ok); background: var(--ok-soft); }
+.qt-delta.down { color: var(--warn); background: var(--warn-soft); }
+.qt-ctl { display: flex; align-items: center; gap: 10px; }
+.qt-stepper { display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 99px; overflow: hidden; background: var(--surface-2); }
+.qt-stepper:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); }
+.qt-step { width: 34px; height: 36px; border: 0; background: none; color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
+.qt-step:hover:not(:disabled) { background: var(--surface-3); }
+.qt-step:disabled { opacity: .3; cursor: default; }
+.qt-stepper input.qt-num { width: 92px; height: 36px; padding: 0 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.qt-num::-webkit-inner-spin-button, .qt-num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.qt-inf { cursor: pointer; }
+.qt-inf input { position: absolute; opacity: 0; pointer-events: none; }
+.qt-inf span { display: block; white-space: nowrap; font-size: 12px; padding: 8px 12px; border-radius: 99px; border: 1px solid var(--line-strong); color: var(--muted); }
+.qt-inf input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.qt-inf input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qt-count { margin: 0; font-size: 12.5px; color: var(--muted); }
+.qt-count.on { color: var(--text); font-weight: 600; }
+@media (max-width: 620px) { .qt-row { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
+.qt-diff { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.qt-diff li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; align-items: baseline; padding: 9px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.qt-from { color: var(--muted); }
+.qt-diff b.up { color: var(--ok); }
+.qt-diff b.down { color: var(--warn); }
+.qt-cmd { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-3); white-space: pre-wrap; word-break: break-all; font-size: 12px; }

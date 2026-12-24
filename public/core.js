@@ -158,7 +158,7 @@ export async function nipa(method, url, body) {
 // ------------------------------------------------------------ audit
 const AUDIT_LABEL = {
   connect: 'เชื่อมต่อ', 'sg.add': 'เพิ่ม rule', 'sg.remove-match': 'ลบ rule (ตรงกัน)', 'sg.remove-ids': 'ลบ rule', 'sg.attach': 'ใส่ group ให้เครื่อง', 'sg.detach': 'เอา group ออกจากเครื่อง', 'sg.create': 'สร้าง group', 'sg.delete': 'ลบ group',
-  'member.add': 'เพิ่ม user', 'member.roles': 'แก้ role ของ user', 'member.remove': 'เอา user ออก',
+  'quota.set': 'ปรับ quota', 'member.add': 'เพิ่ม user', 'member.roles': 'แก้ role ของ user', 'member.remove': 'เอา user ออก',
   'vm.start': 'เปิดเครื่อง', 'vm.stop': 'ปิดเครื่อง', 'vm.reboot': 'รีบูต', 'vm.shelve': 'พักเครื่อง', 'vm.unshelve': 'เลิกพักเครื่อง',
   'vm.lock': 'ล็อกเครื่อง', 'vm.unlock': 'ปลดล็อกเครื่อง', 'vm.rename': 'แก้ชื่อ / คำอธิบาย', 'vm.resize': 'เปลี่ยน spec',
   'vm.confirm-resize': 'ยืนยัน spec ใหม่', 'vm.revert-resize': 'ย้อน spec กลับ', 'vm.console': 'เปิด console',
@@ -190,12 +190,13 @@ export function renderAudit(ul, entries, { lang = 'th' } = {}) {
   ul.replaceChildren(...entries.map((e) => {
     const s = e.summary;
     const head = h('summary', {},
-      h('span', { class: `a-dot ${s && s.failed ? 'fail' : e.action === 'connect' ? 'muted' : 'ok'}` }),
+      h('span', { class: `a-dot ${s && s.failed ? 'fail' : (s && s.unverified) || e.action === 'connect' ? 'muted' : 'ok'}` }),
       h('span', { class: 'a-main' },
         h('b', {}, (en && AUDIT_LABEL_EN[e.action]) || AUDIT_LABEL[e.action] || e.action),
         // ภาษาอังกฤษ: แสดงชื่อเครื่อง (ข้อความรายละเอียดที่บันทึกไว้เป็นภาษาไทย อยู่ในส่วนที่กางออก)
         s && e.action.startsWith('vm.') && en ? h('span', { class: 'a-sum' }, `${[...new Set((e.changes || []).map((x) => x.group))].join(', ')}${s.failed ? ' · failed' : ''}`)
           : s && e.action.startsWith('vm.') ? h('span', { class: 'a-sum' }, `${(e.changes || []).map((x) => x.rule).join(', ')}${s.failed ? ' · ล้มเหลว' : ''}`)
+          : s && e.action === 'quota.set' ? h('span', { class: 'a-sum' }, `${(e.changes || []).map((x) => x.group).join(', ')}${s.failed ? ` · ล้มเหลว ${s.failed}` : ''}${s.unverified ? ` · ยืนยันผลไม่ได้ ${s.unverified}` : ''}`)
           : s && e.action.startsWith('member.') ? h('span', { class: 'a-sum' }, `${[...new Set((e.changes || []).map((x) => x.group))].join(', ')}${s.add ? ` · +${s.add} role` : ''}${s.remove ? ` · −${s.remove} role` : ''}${s.failed ? ` · ล้มเหลว ${s.failed}` : ''}`)
           : s && (e.action === 'sg.create' || e.action === 'sg.delete') ? h('span', { class: 'a-sum' }, `${(e.changes || []).filter((x) => x.ok).map((x) => x.group).join(', ')}${s.failed ? ` · ล้มเหลว ${s.failed}` : ''}`)
           : s && e.action === 'sg.detach' ? h('span', { class: 'a-sum' }, `−${s.remove} port · ${s.groups} group${s.failed ? ` · ล้มเหลว ${s.failed}` : ''}`)
@@ -204,7 +205,7 @@ export function renderAudit(ul, entries, { lang = 'th' } = {}) {
         h('small', {}, `${e.projectName} · ${e.nipaUser}${e.webUser && e.webUser !== 'local' ? ` (${e.webUser})` : ''} · ${(en ? relTimeEn : relTime)(Date.parse(e.at))}`)));
     if (!e.changes) return h('li', {}, h('details', {}, head));
     return h('li', {}, h('details', {}, head, h('div', { class: 'a-changes' }, e.changes.map((c) => h('div', { class: `a-ch ${c.ok ? '' : 'fail'}` },
-      h('span', {}, c.ok ? (c.op === 'add' || c.op === 'attach' ? '+' : c.op === 'update' ? '•' : '−') : '✗'), h('span', {}, `${c.group}: ${c.rule}`), c.error ? h('em', {}, c.error) : null)))));
+      h('span', {}, c.ok ? (c.op === 'add' || c.op === 'attach' ? '+' : c.op === 'update' ? '•' : '−') : c.unverified ? '?' : '✗'), h('span', {}, `${c.group}: ${c.rule}`), c.error ? h('em', {}, c.error) : null)))));
   }));
 }
 

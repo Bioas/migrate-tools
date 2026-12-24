@@ -5,10 +5,11 @@
 import { $, $$, MENU_ICON, ask, callout, closeRowMenu, copyBtn, copyText, currentPage, h, nipa, projectHref, relTime, renderAudit, shell, toast, toggleRowMenu } from './core.js';
 import { projectLost } from './shell.js';
 import { editGroupRules } from './sg.js';
+import { quotaOpen, quotaReload } from './quota.js';
 
 const vmState = {
   pid: null, id: null,
-  list: null, limits: null, listError: null, listWarnings: [], listLoading: false, listAt: 0,
+  list: null, listError: null, listWarnings: [], listLoading: false, listAt: 0,
   // volume ของทุกเครื่องโหลดแยกจากรายชื่อ (ดู loadVmVolumes) — volBy: serverId -> disks · null = ยังไม่มา
   volBy: null, volError: null, volLoading: false, volAt: 0, volSplit: true,
   query: '', status: '', sort: 'name', dir: 1, page: 0,
@@ -84,7 +85,7 @@ function allowed(v) {
 export function vmsOpen(pid, id) {
   const changedProject = vmState.pid !== pid;
   if (changedProject) {
-    Object.assign(vmState, { pid, list: null, limits: null, listError: null, listWarnings: [], listAt: 0, volBy: null, volError: null, volAt: 0, query: '', status: '', page: 0 });
+    Object.assign(vmState, { pid, list: null, listError: null, listWarnings: [], listAt: 0, volBy: null, volError: null, volAt: 0, query: '', status: '', page: 0 });
     memo.clear();
     sgPick.clear();
     $('#vmSearch').value = '';
@@ -102,6 +103,7 @@ export function vmsOpen(pid, id) {
     loadVmDetail();
   } else {
     loadVmList();
+    quotaOpen(pid);
   }
 }
 
@@ -121,7 +123,7 @@ const listUrl = (pid, quiet) => `/${encodeURIComponent(pid)}/vms?volumes=0${quie
 // server รุ่นก่อน (ยังไม่ได้เปิดโปรแกรมใหม่) ไม่รู้จัก volumes=0 ส่ง disks มากับรายชื่ออยู่แล้ว — ใช้ค่านั้น
 const withDisks = (vms) => (vmState.volBy ? vms.map((v) => ({ ...v, disks: vmState.volBy[v.id] || [] })) : vms);
 function applyVmList(d) {
-  Object.assign(vmState, { list: withDisks(d.vms), limits: d.limits, listError: null, listWarnings: d.warnings || [], listAt: Date.now() });
+  Object.assign(vmState, { list: withDisks(d.vms), listError: null, listWarnings: d.warnings || [], listAt: Date.now() });
 }
 // ปุ่มโหลดใหม่หมุนจนกว่าคำขอของหน้ารายการจะเสร็จทุกตัว
 let listInFlight = 0;
@@ -195,20 +197,6 @@ function paintDisks(full) {
   }
 }
 
-function renderQuota() {
-  const box = $('#vmQuota');
-  const l = vmState.limits;
-  if (!l) { box.hidden = true; return; }
-  box.hidden = false;
-  const bar = (label, [used, max], fmt = (x) => x) => {
-    const pct = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0;
-    return h('div', { class: `vx-q ${pct >= 90 ? 'hot' : pct >= 75 ? 'warm' : ''}`.trim() },
-      h('div', { class: 'vx-q-top' }, h('span', {}, label), h('b', {}, `${fmt(used)} / ${max > 0 ? fmt(max) : '∞'}`)),
-      h('div', { class: 'vx-q-bar' }, h('i', { style: `width:${pct}%` })));
-  };
-  box.replaceChildren(bar('เครื่อง', l.instances), bar('vCPU', l.cores), bar('RAM', l.ram, gb));
-}
-
 function vmMatches(v, q) {
   if (vmState.status && (vmState.status === 'BUSY' ? !isBusy(v) : v.status !== vmState.status)) return false;
   if (!q.length) return true;
@@ -231,7 +219,6 @@ function renderVmsTable() {
   const note = $('#vmNote');
   const p = shell.projects.find((x) => x.id === vmState.pid);
   closeRowMenu();
-  renderQuota();
 
   const warnings = [...vmState.listWarnings, ...(vmState.volError ? [`volume: ${vmState.volError}`] : [])];
   note.hidden = !vmState.listError && !warnings.length;
@@ -1240,7 +1227,7 @@ async function vmDelete(v, typed = '') {
 // ------------------------------------------------------------ events
 $('#vmSearch').addEventListener('input', (e) => { vmState.query = e.target.value.trim(); vmState.page = 0; renderVmsTable(); });
 $('#vmStatus').addEventListener('change', (e) => { vmState.status = e.target.value; vmState.page = 0; renderVmsTable(); });
-$('#vmRefresh').addEventListener('click', () => loadVmList());
+$('#vmRefresh').addEventListener('click', () => { loadVmList(); quotaReload(); });
 $$('#vmHead [data-sort]').forEach((th) => th.addEventListener('click', () => {
   const k = th.dataset.sort;
   vmState.dir = vmState.sort === k ? -vmState.dir : 1;

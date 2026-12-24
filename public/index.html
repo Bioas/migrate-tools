@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="vms.css">
 <link rel="stylesheet" href="vpn.css">
+<link rel="stylesheet" href="quota.css">
 <link rel="stylesheet" href="glass.css">
 </head>
 <body>
@@ -87,6 +88,7 @@
     <section class="proj-cards" aria-label="Project ที่เชื่อมต่อแล้ว">
       <div id="projEnvErrors" class="proj-env-errors"></div>
       <ul class="proj-grid" id="projGrid"></ul>
+      <div><button type="button" class="btn btn-ghost btn-sm" id="qtOtherHome">ปรับ quota ของ project อื่น (เครื่อง admin)</button></div>
     </section>
 
     <section class="card-plain connect-card" aria-label="เชื่อมต่อ project">
@@ -727,6 +729,16 @@
 <!-- ============================== VM ============================== -->
 <main class="page vms" data-page="vms" hidden>
   <div id="vxList" class="vx-list-wrap">
+    <details class="card-plain qt-panel" id="qtPanel">
+      <summary><h2>Quota ของ project</h2><span class="mem-meta" id="qtMeta"></span></summary>
+      <div><button type="button" class="btn btn-ghost btn-sm" id="qtOther" data-vpn="quota.edit">ปรับ quota ของ project อื่น</button></div>
+      <div id="qtNote" class="mem-note" hidden></div>
+      <div class="qt-grid" id="qtGrid"></div>
+      <details class="qt-history">
+        <summary>ประวัติการปรับ quota</summary>
+        <ul class="audit" id="qtAudit"></ul>
+      </details>
+    </details>
     <section class="card-plain mem-card" aria-label="เครื่องใน project">
       <div class="mem-head">
         <div>
@@ -739,7 +751,6 @@
           <button type="button" class="icon-btn" id="vmRefresh" title="โหลดใหม่" aria-label="โหลดใหม่"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
         </div>
       </div>
-      <div class="vx-quota" id="vmQuota" hidden></div>
       <div id="vmNote" class="mem-note fail" hidden></div>
       <div class="mem-table-wrap">
         <table class="mem-table vx-table">
