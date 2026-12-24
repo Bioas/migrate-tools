@@ -182,6 +182,10 @@ html { scroll-padding-top: calc(var(--topbar-h) + 12px); }
 /* แถบบางๆ ที่ลากย้ายหน้าต่างได้ แม้แถบบนเลื่อนพ้นจอไปแล้ว */
 .in-app::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-gap); z-index: 35; -webkit-app-region: drag; }
 
+/* macOS: ปุ่มจราจรของระบบอยู่มุมซ้ายบน (x≈18–70) — ขยับแคปซูลชื่อโปรแกรมหลบ และไม่ต้องเว้นขวาให้ปุ่ม Windows */
+.os-darwin .topbar { padding-right: 0; }
+.os-darwin .brand { margin-left: 62px; }
+
 @media (max-width: 1340px) {
   .brand { padding: 0 5px; }
   .brand-text { display: none; }

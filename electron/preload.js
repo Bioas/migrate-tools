@@ -3,6 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('appShell', {
+  platform: process.platform, // 'win32' | 'darwin' — macOS ใช้ปุ่มจราจรของระบบ ไม่วาดปุ่มย่อ/ขยาย/ปิดเอง
   reload: () => ipcRenderer.send('app:reload'),
   // ปุ่มย่อ / ขยาย / ปิดวาดโดยหน้าเว็บ (หน้าต่างไม่มีกรอบ) — ส่งได้เฉพาะคำสั่งสามอย่างนี้
   win: {

@@ -1,0 +1,44 @@
+name: macOS build
+
+# สร้าง .dmg / .zip (arm64 + x64) บน macOS runner และแนบเข้า GitHub Release
+# - รันเองได้: Actions → macOS build → Run workflow (ใส่ tag เช่น v1.0.5 ถ้าจะให้แนบเข้า release นั้น)
+# - รันอัตโนมัติเมื่อกด Publish release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag ที่จะแนบไฟล์ (เว้นว่าง = แค่สร้างเป็น artifact)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run build:app -- --platform=darwin --arch=${{ matrix.arch }}
+      - run: npm run build:mac -- --arch=${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}
+          path: |
+            dist/MigrationTools-*-mac-${{ matrix.arch }}.dmg
+            dist/MigrationTools-*-mac-${{ matrix.arch }}.zip
+      - name: Attach to release
+        if: github.event_name == 'release' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" dist/MigrationTools-*-mac-${{ matrix.arch }}.dmg dist/MigrationTools-*-mac-${{ matrix.arch }}.zip --clobber

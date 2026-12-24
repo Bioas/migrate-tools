@@ -535,6 +535,9 @@ function setupAppWindow() {
   const btn = $('#reloadBtn');
   btn.hidden = false;
   btn.addEventListener('click', () => window.appShell.reload());
+  const os = window.appShell.platform || 'win32';
+  document.documentElement.classList.add(`os-${os}`);
+  if (os === 'darwin') return; // macOS: ปุ่มจราจรของระบบ (ไม่ต้องวาด #winCtl)
   const win = window.appShell.win;
   if (!win) return;
   $('#winMin').addEventListener('click', () => win.minimize());
@@ -570,14 +573,15 @@ let updTimer = null;
 let updSeen = null; // ขั้นล่าสุดที่เคยเห็น — ใช้ตอน server หายไป (= ตัวติดตั้งปิดแอปแล้ว)
 
 function renderUpdateProgress(p, lost, failed = false) {
-  const stageIdx = { downloading: 0, verifying: 1, extracting: 2 };
+  const stageIdx = { downloading: 0, verifying: 1, extracting: 2, installing: 3 };
+  const mac = p.platform === 'darwin';
   const idx = lost ? 3 : (stageIdx[p.stage] ?? 0);
   const pct = p.total ? Math.min(100, Math.round((p.received / p.total) * 100)) : 0;
   const secs = p.extractingAt ? Math.max(0, Math.round((p.now - p.extractingAt) / 1000)) : 0;
   const note = [
     p.total ? `${mbText(p.received)} / ${mbText(p.total)} · ${pct}%` : mbText(p.received || 0),
     'ตรวจ sha256 เทียบกับ release',
-    `ผ่านไป ${secs} วินาที (ปกติราว 30 วินาที) — หน้าต่างติดตั้งจะขึ้นมาเอง`,
+    mac ? `แตกไฟล์อัปเดต (ผ่านไป ${secs} วินาที)` : `ผ่านไป ${secs} วินาที (ปกติราว 30 วินาที) — หน้าต่างติดตั้งจะขึ้นมาเอง`,
     'โปรแกรมนี้จะปิดตัวเองและเปิดใหม่อัตโนมัติ · ข้อมูลและ project ที่จำไว้ยังอยู่ครบ',
   ];
   $('#updSteps').replaceChildren(...UPD_STEPS.map((label, i) => h('li', { class: `upd-step${i < idx ? ' done' : i === idx ? (failed ? ' fail' : ' active') : ''}` },
@@ -598,7 +602,7 @@ async function pollUpdateProgress() {
     p = await res.json();
   } catch {
     // ตอบไม่ได้ = โปรแกรมกำลังถูกตัวติดตั้งปิด (ถ้าเคยเห็นว่ากำลังแตกไฟล์แล้ว) — บอกผู้ใช้ว่าอยู่ขั้นติดตั้ง
-    if (updSeen === 'extracting') { renderUpdateProgress({ now: Date.now() }, true); $('#updHint').textContent = 'กำลังติดตั้ง — โปรแกรมกำลังปิดและจะเปิดใหม่เอง ดูความคืบหน้าที่หน้าต่างติดตั้ง'; }
+    if (updSeen === 'extracting' || updSeen === 'installing') { renderUpdateProgress({ now: Date.now() }, true); $('#updHint').textContent = 'กำลังติดตั้ง — โปรแกรมกำลังปิดและจะเปิดใหม่เอง ดูความคืบหน้าที่หน้าต่างติดตั้ง'; }
     return;
   }
   const prevStage = updSeen;
@@ -616,7 +620,8 @@ async function pollUpdateProgress() {
     return;
   }
   renderUpdateProgress(p, false);
-  $('#updHint').textContent = p.stage === 'extracting' ? 'อย่าปิดโปรแกรมนี้ — ตัวติดตั้งจะปิดให้เองเมื่อพร้อม' : '';
+  $('#updHint').textContent = p.stage === 'extracting' ? (p.platform === 'darwin' ? 'อย่าปิดโปรแกรมนี้ — กำลังเตรียมไฟล์ใหม่' : 'อย่าปิดโปรแกรมนี้ — ตัวติดตั้งจะปิดให้เองเมื่อพร้อม')
+    : p.stage === 'installing' ? 'กำลังสลับเป็นเวอร์ชันใหม่ — โปรแกรมจะปิดและเปิดใหม่เองในไม่กี่วินาที' : '';
 }
 
 async function openUpdateProgress(u) {

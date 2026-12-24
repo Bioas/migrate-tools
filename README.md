@@ -33,6 +33,21 @@ npm run build:installer    # ห่อเป็น distMigrationTools-Setup-<เ
 - Inno Setup เป็นแค่ตัวห่อไฟล์เดียว — หน้าตาตัวติดตั้ง/ถอนอยู่ใน `electron/installer.js` + `electron/installer/` (โหมด `--installer` / `--uninstall` ของตัวแอปเอง)
 - ตอนพัฒนา: `npm run app` เปิดเป็นหน้าต่าง Electron (อ่านโค้ด/ข้อมูลจากโฟลเดอร์โปรเจกต์) · `npm start` เปิดเฉพาะ server
 
+### ติดตั้งบน macOS
+
+- โหลด `MigrationTools-<เวอร์ชัน>-mac-arm64.dmg` (Apple Silicon: M1/M2/M3/M4) หรือ `-mac-x64.dmg` (Intel) จาก GitHub Releases → เปิด .dmg → ลาก **Migration tools** ไปที่ **Applications**
+- แอปเซ็นแบบ ad-hoc เท่านั้น (ไม่มี Apple Developer ID / notarization) ครั้งแรก macOS จะบล็อก "cannot be opened…" → **คลิกขวาที่แอป → Open → Open** หรือสั่ง `xattr -dr com.apple.quarantine "/Applications/Migration tools.app"` (ทำครั้งเดียว)
+- ข้อมูล: `~/Library/Application Support/Migration tools` (`projects.json`, ไฟล์ `.env` ใช้ที่นี่) · โปรเจกต์ที่บันทึกไว้เข้ารหัสด้วย Keychain (ครั้งแรกอาจมีหน้าต่างขอสิทธิ์ ให้กด Allow)
+- อัปเดตในแอปใช้ได้เหมือน Windows: โหลด `.zip` ของ arch ตัวเอง → แตกไฟล์ → สลับ `.app` เดิม (ถ้าสลับไม่สำเร็จจะคืนตัวเก่าและเปิดให้) — ต้องวางแอปไว้ในโฟลเดอร์ที่เขียนได้ (เช่น `/Applications`) และไม่ได้เปิดจากใน .dmg โดยตรง
+- สร้างเอง (ต้องรันบน macOS หรือใช้ GitHub Actions `.github/workflows/macos.yml`):
+
+```sh
+npm install
+node node_modules/electron/install.js            # ครั้งแรกครั้งเดียว
+npm run build:app -- --platform=darwin --arch=arm64   # หรือ x64
+npm run build:mac -- --arch=arm64                       # → dist/MigrationTools-<ver>-mac-arm64.dmg + .zip
+```
+
 ### เปิดแบบ command line
 
 ```bash

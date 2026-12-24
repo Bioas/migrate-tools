@@ -72,9 +72,10 @@ async function openWindow() {
   }
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 640, show: false, title: APP_NAME,
-    icon: path.join(__dirname, '..', 'public', 'app-icon.ico'),
+    // macOS ใช้ไอคอนจาก .app (.icns) — ตั้ง icon ที่นี่ไม่มีผล
+    ...(process.platform === 'darwin' ? {} : { icon: path.join(__dirname, '..', 'public', 'app-icon.ico') }),
     backgroundColor: '#d5d9e2',
-    frame: false, // ไม่มีแถบหัวของ Windows — แถบบนของหน้าเว็บ (.topbar) ใช้ลากหน้าต่าง และมีปุ่มย่อ/ขยาย/ปิดของตัวเอง (#winCtl)
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 19 } } : { frame: false }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.once('ready-to-show', () => win.show());
@@ -95,7 +96,7 @@ async function openWindow() {
     }
   });
   win.webContents.on('before-input-event', (e, input) => {
-    if (input.type === 'keyDown' && (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r'))) {
+    if (input.type === 'keyDown' && (input.key === 'F5' || ((input.control || input.meta) && input.key.toLowerCase() === 'r'))) {
       e.preventDefault();
       win.webContents.reload();
     }
@@ -124,8 +125,14 @@ if (setupMode) {
   app.on('second-instance', () => ready && ready.then(openWindow));
   // server ปิดตัวเองด้วย process.exit เมื่อไม่มีหน้าต่าง/งานค้าง — ห้ามให้ Electron ปิดก่อนตอนปิดหน้าต่าง (งานติดตั้งอาจยังวิ่งอยู่)
   app.on('window-all-closed', () => {});
+  app.on('activate', () => ready && ready.then(openWindow));
   app.whenReady().then(() => {
-    Menu.setApplicationMenu(null);
+    Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
+      { role: 'appMenu' },
+      { role: 'editMenu' },
+      { label: 'View', submenu: [{ label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => win && win.webContents.reload() }, { role: 'togglefullscreen' }] },
+      { role: 'windowMenu' },
+    ]) : null);
     ready = startServer();
     return ready.then(openWindow);
   }).catch((e) => {
