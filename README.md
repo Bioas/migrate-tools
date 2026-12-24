@@ -246,7 +246,7 @@ Windows image ของ Nipa ไม่ได้เปิด SSH หรือ Win
 
 ## Quota (เพิ่ม / ลด)
 
-- หน้า **VM** มีส่วน **Quota ของ project** (พับเก็บได้) แสดง ใช้อยู่ / โควตา ของ Compute, Network, Volume (รวมแยกตาม volume type) อ่านด้วย Application Credential ของ project
+- หน้า **VM** มีส่วน **Quota ของ project** (พับเก็บได้) แสดง ใช้อยู่ / โควตา ของ Compute, Network, Volume อ่านด้วย Application Credential ของ project
 - การปรับค่าต้องตั้งค่า **เครื่อง admin** ก่อน (เหมือนการเพิ่ม user): โปรแกรมรัน `openstack quota set` ผ่าน SSH โดยแสดงรายการและคำสั่งให้ยืนยันก่อน แล้วอ่านค่าใหม่มาตรวจ
 - **project อื่น** ที่ไม่ได้เชื่อมต่อ: ปุ่ม "ปรับ quota ของ project อื่น" (หน้าแรก / หน้า VM) กรอก project ID หรือชื่อ แล้วอ่านและปรับผ่านเครื่อง admin ทั้งหมด
 - ลดต่ำกว่าที่ใช้อยู่ไม่ได้ · เลือก "ไม่จำกัด" ได้ · RAM กรอกเป็น GB

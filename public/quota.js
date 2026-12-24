@@ -55,18 +55,10 @@ function meter(it) {
     h('div', { class: `qt-bar ${pct > 90 ? 'full' : ''}`.trim() }, h('i', { style: `width:${pct}%` })));
 }
 
-// Volume: ภาพรวม + แยกตาม volume type (พับไว้)
 function cardBody(s) {
   if (s.error) return [callout('warn', `โหลดโควตาไม่ได้: ${s.error}`)];
   if (!s.items.length) return [h('p', { class: 'hint' }, 'ไม่มีข้อมูลโควตา')];
-  const main = s.items.filter((i) => !i.volumeType);
-  const types = [...new Set(s.items.map((i) => i.volumeType).filter(Boolean))];
-  return [
-    h('div', { class: 'qt-items' }, main.map(meter)),
-    ...types.map((t) => h('details', { class: 'qt-type' },
-      h('summary', {}, t),
-      h('div', { class: 'qt-items' }, s.items.filter((i) => i.volumeType === t).map(meter)))),
-  ];
+  return [h('div', { class: 'qt-items' }, s.items.map(meter))];
 }
 
 function render() {
@@ -96,9 +88,9 @@ const unitText = (u) => (u ? ` ${u}` : '');
 
 // 1 รายการ = ชื่อ + ยอดใช้ (แถบเทียบกับค่าใหม่) | − ช่องตัวเลข + | ไม่จำกัด
 function editRow(it, draft, onChange) {
-  const name = `${it.label} ${it.volumeType || ''}`.trim();
+  const name = it.label;
   const floor = it.used == null ? 0 : Math.ceil(it.used);
-  const step = STEP[it.volumeType ? it.apiKey.slice(0, -it.volumeType.length - 1) : it.apiKey] || 1;
+  const step = STEP[it.apiKey] || 1;
   const input = h('input', { type: 'number', step: '1', min: String(floor), class: 'qt-num', 'aria-label': name });
   const unlimited = h('input', { type: 'checkbox', 'aria-label': `${name} ไม่จำกัด` });
   const minus = h('button', { type: 'button', class: 'qt-step', 'aria-label': `ลด ${name}`, title: `ลด ${num(step)}` }, '−');
@@ -190,12 +182,9 @@ async function editQuota(ctx) {
     tally();
     const groups = ctx.services.map((sv) => {
       const mine = rows.filter((r) => r.it.service === sv.service);
-      const types = [...new Set(mine.map((r) => r.it.volumeType || ''))];
       return h('section', { class: 'qt-group' },
         ctx.services.length > 1 ? h('h4', {}, sv.title) : null,
-        types.map((t) => h('div', { class: 'qt-rows' },
-          t ? h('h5', {}, `Volume type: ${t}`) : null,
-          mine.filter((r) => (r.it.volumeType || '') === t).map((r) => r.row))));
+        h('div', { class: 'qt-rows' }, mine.map((r) => r.row)));
     });
     const go = await choose({
       title: `ปรับ quota · ${ctx.title}`,

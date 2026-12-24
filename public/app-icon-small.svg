@@ -3,15 +3,15 @@
   <defs>
     <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
       <rect width="256" height="256" fill="#fff"/>
-      <path d="M226 52 Q147 166 30 232 Q109 122 226 52 Z" fill="#000" stroke="#000" stroke-width="22" stroke-linejoin="round"/>
+      <path d="M226 38 Q147 152 30 218 Q109 108 226 38 Z" fill="#000" stroke="#000" stroke-width="22" stroke-linejoin="round"/>
     </mask>
   </defs>
   <rect width="256" height="256" rx="58" fill="#050506"/>
   <g fill="#fff">
     <g mask="url(#cut)">
-      <polygon points="84,76 200,76 200,112 62,112"/>
-      <polygon points="76,146 208,146 180,192 76,192"/>
+      <polygon points="84,68 182,68 150,108 62,108"/>
+      <polygon points="106,148 194,148 172,188 74,188"/>
     </g>
-    <path d="M226 52 Q147 166 30 232 Q109 122 226 52 Z"/>
+    <path d="M226 38 Q147 152 30 218 Q109 108 226 38 Z"/>
   </g>
 </svg>

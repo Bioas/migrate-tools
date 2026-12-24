@@ -5,16 +5,16 @@
     <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
       <rect width="256" height="256" fill="#fff"/>
       <!-- ใบมีด + ขอบเว้นว่างโดยรอบ: คานที่ชนใบมีดถูกตัดเฉียงตามรูปใบมีด -->
-      <path d="M226 60 Q143.65 162.5 30 228.6 Q112.35 126.1 226 60 Z" fill="#000" stroke="#000" stroke-width="9" stroke-linejoin="round"/>
+      <path d="M226 44 Q143.65 146.5 30 212 Q112.35 109.5 226 44 Z" fill="#000" stroke="#000" stroke-width="9" stroke-linejoin="round"/>
     </mask>
   </defs>
   <rect width="256" height="256" rx="58" fill="#050506"/>
   <rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="3"/>
   <g fill="#fff">
     <g mask="url(#cut)">
-      <polygon points="92,84 190,84 190,106 74,106"/>
-      <polygon points="84,152 200,152 178,184 84,184"/>
+      <polygon points="92,76 186,76 158,104 70,104"/>
+      <polygon points="98,152 186,152 164,180 70,180"/>
     </g>
-    <path d="M226 60 Q143.65 162.5 30 228.6 Q112.35 126.1 226 60 Z"/>
+    <path d="M226 44 Q143.65 146.5 30 212 Q112.35 109.5 226 44 Z"/>
   </g>
 </svg>
